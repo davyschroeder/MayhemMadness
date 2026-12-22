@@ -1,8 +1,33 @@
 # Mayhem Madness. Overdracht aan Claude.
 
+## 22 december 2026. SMC toegevoegd en getest.
+
+[MayhemMadness.smc](MayhemMadness.smc) en [MayhemMadness.sfc](MayhemMadness.sfc) bevatten hetzelfde spel, inclusief de vier arenathema’s en elf geluidseffecten. De SMC is 524.800 bytes groot. Na de eerste 512 bytes van de copierheader volgt de volledige SFC van 524.288 bytes. De spelcode is ongewijzigd.
+
+Snes9x 1.63 gaf bij dezelfde invoer in alle vier de arena’s identieke audio en dezelfde gecontroleerde beeldframes voor beide bestanden. De automatische arcadetest met de SMC doorliep met Pip alle negen gevechten, het trofeescherm en de terugkeer naar het titelscherm.
+
+**Bij een nieuwe release.** `make` bouwt de SFC. Maak daarna de SMC vanuit die nieuwe SFC en lever beide bestanden samen op. De onderstaande opdrachten zijn getest voor de huidige 512 KiB LoROM zonder SRAM. Controleer bij een ander formaat ook de headerinstellingen.
+
+```sh
+node <<'NODE'
+const fs = require('node:fs')
+const rom = fs.readFileSync('MayhemMadness.sfc')
+if (rom.length !== 524288) throw Error('Controleer de ROM-grootte en header')
+const header = Buffer.alloc(512)
+header.writeUInt16LE(rom.length / 8192, 0)
+header[2] = 0x0c
+header.set([0xaa, 0xbb, 0x04], 8)
+fs.writeFileSync('MayhemMadness.smc', Buffer.concat([header, rom]))
+NODE
+cmp -i 512:0 MayhemMadness.smc MayhemMadness.sfc
+sha256sum MayhemMadness.smc
+```
+
+SHA-256 van de SMC bij deze overdracht is `724e0ebed68bc2def461addcd5a2860974e19bc8c373cd8c1c3632a14367fd1b`.
+
 ## 22 december 2026. Eerste speelbare versie.
 
-Davy wil een originele multiplayer-platformvechter voor de SNES met tien gebalanceerde vechters. De speelbare versie staat als [MayhemMadness.sfc](MayhemMadness.sfc) in de hoofdmap. De game en de spelershandleiding zijn Engelstalig. Bespreek wijzigingen met Davy in het Nederlands.
+Davy wil een originele multiplayer-platformvechter voor de SNES met tien gebalanceerde vechters. De game en de spelershandleiding zijn Engelstalig. Bespreek wijzigingen met Davy in het Nederlands.
 
 De ROM bevat een arcadereeks met negen rivalen en een trofee, VS CPU, lokale duels met twee controllers, training en CPU Showdown. Er zijn vier arena’s en drie CPU-niveaus. Iedere vechter heeft acht poses en een eigen special. Bij twee gelijke vechters krijgt speler twee een tweede kleurstelling. Een duel duurt maximaal 120 seconden met drie levens per speler. Voortgang blijft alleen tijdens de huidige sessie bewaard.
 
@@ -10,8 +35,8 @@ De ROM bevat een arcadereeks met negen rivalen en een trofee, VS CPU, lokale due
 
 1. Controleer de huidige Git-status en lees [README.md](README.md), [COMBAT.md](COMBAT.md) en [BALANCE.md](BALANCE.md). Vergelijk bij nieuwe wijzigingen de broncode met deze momentopname.
 2. Bouw vanaf de hoofdmap met `make`. De vereisten zijn Node.js 18 of hoger, ImageMagick 7, 64tass en Make. Met `TASS=/pad/naar/64tass make` kies je een lokale assembler.
-3. Na uitsluitend een wijziging in assembler kun je na de eerste volledige build sneller bouwen met `node tools/rom.cjs`. De speelbare ROM staat in de hoofdmap. De versnelde test-ROM in build bevat geen spelmenu of grafische uitvoer.
-4. Test het spel met Snes9x en draai de controles die bij je wijziging passen. Lever de bijgewerkte ROM samen met de bijbehorende bronbestanden. Zet nieuwe bevindingen en open punten boven aan deze overdracht.
+3. Na uitsluitend een wijziging in assembler kun je na de eerste volledige build sneller bouwen met `node tools/rom.cjs`. De speelbare bestanden staan in de hoofdmap. De versnelde test-ROM in `build/test.sfc` bevat geen spelmenu, beeld of geluid.
+4. Test het spel met Snes9x en draai de controles die bij je wijziging passen. Lever beide ROM-formaten samen met de bijbehorende bronbestanden. Zet nieuwe bevindingen en open punten boven aan deze overdracht.
 
 ## Waar zit wat.
 
