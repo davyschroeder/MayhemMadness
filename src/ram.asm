@@ -17,6 +17,7 @@ prevpad = $20
 roundtime = $24
 ; $26..$7f UI, renderer and music
 rush = $2e            ; final-life tempo change already sent this round
+labMove = $56         ; last attack shown in Training
 ; $80..$bf combat scratch
 ; $c0..$ff AI scratch
 kind = $0100          ; character 0..9
@@ -31,7 +32,7 @@ ground = $0120        ; 0 airborne, 1 main, 2 or 3 platforms
 jumps = $0124         ; jumps LEFT
 stun = $0128          ; hitstun
 invul = $012c         ; spawn protection
-action = $0130        ; 0 free, 1 quick, 2 heavy, 3 special
+action = $0130        ; 0 free, 1 quick, 2 heavy, 3 special, 4 sweep, 5 slam, 6 launcher, 7 meteor
 elapsed = $0134       ; current attack age
 guard = $0138         ; guarding if nonzero
 energy = $013c        ; guard meter 0..60

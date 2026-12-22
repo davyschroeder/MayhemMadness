@@ -11,12 +11,30 @@ Each fighter starts with three lives. Damage raises the distance of the next lau
 | D-pad down | Tap to drop through an upper platform. Hold while descending to fall faster. |
 | Y | Quick strike. Useful for interrupting a slower move. |
 | A | Heavy strike. Six pixels more reach than a quick strike and stronger launch scaling. |
+| Down + Y | Low Sweep. Slide into a low strike. |
+| Down + A | Ground Slam on a platform, Meteor Dive in the air. |
+| Up + A | Sky Break. Catch a jumping rival overhead. |
 | X | Character special. Each fighter has an individual cooldown. |
 | L or R | Hold on the ground to guard from either direction. Release to recharge. |
 | Start on pad one | Pause or resume. While paused, X restarts the match and Select returns to the title. |
 | Select in training | Restore both fighters to their starting positions and clear damage. |
 
-Walking off an edge leaves a four-frame grace period for a ground jump. After that, one air jump remains. Save the air jump to recover from a launch. All attacks work in midair. Aim a rush back toward the platform when recovering. A rush toward the outside edge can cost you a life.
+Walking off an edge leaves a four-frame grace period for a ground jump. After that, one air jump remains. Save the air jump to recover from a launch. Aim a rush back toward the platform when recovering. A rush toward the outside edge can cost you a life.
+
+## Directional attacks.
+
+Press both inputs together. On an upper platform, pressing Down first will drop you through it. Pressing Up first will start a jump. Pressing Up and A together keeps your jump available. The direction is stored with the attack during the six-frame input buffer. For Down + A, your footing when the attack begins decides which move comes out.
+
+| Move | Damage | Active frames | Ends at | Best use |
+| --- | ---: | --- | ---: | --- |
+| Low Sweep | 8% | 4–9 | 21 | Close a small gap. A jump can clear the low hit. You can also sweep in the air. |
+| Ground Slam | 12% | 10–14 | 34 | Catch a rival on either side within 31 pixels. A miss leaves a long opening. |
+| Sky Break | 11% | 6–11 | 27 | Strike up to 39 pixels above you. The narrow arc rewards good positioning. |
+| Meteor Dive | 13% | 4–21 | 34 | Stall briefly, then plunge. Hit an airborne opponent to send them down or a grounded one to launch them upward. |
+
+An early landing advances Meteor Dive to frame 19. The landing can still hit through frame 21 if the dive has not connected. Aim over solid ground because a miss over the edge can cost you a life.
+
+In Training, the last directional attack appears below the arena. **HIT** confirms contact. Start with Low Sweep, close the remaining gap, then try Sky Break as your rival lands. Press Select to try again.
 
 ## Fighter stats.
 

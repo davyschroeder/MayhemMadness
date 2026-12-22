@@ -141,10 +141,11 @@ dguide:
     #at 3,11,W,"   X        SPECIAL       "
     #at 3,12,W,"   L / R    GUARD         "
     #at 3,13,W,"   START    PAUSE         "
-    #at 3,16,G," HIGH DAMAGE LAUNCHES YOU "
-    #at 3,17,G," FARTHER. LAST ONE WINS!  "
-    #at 3,19,C," GUARD ON IMPACT TO PARRY "
-    #at 3,20,C," USE JUMPS TO GET BACK IN "
+    #at 3,15,C,"   DOWN+Y   LOW SWEEP     "
+    #at 3,16,C,"   DOWN+A   GROUND SLAM   "
+    #at 3,17,C,"   UP+A     SKY BREAK     "
+    #at 3,18,C," AIR DOWN+A METEOR DIVE   "
+    #at 3,20,G," GUARD ON IMPACT TO PARRY "
     #at 10,25,gold,"START  BACK"
     rts
 
@@ -407,6 +408,30 @@ livebottom:
     bra overlay
 training_foot:
     #at 11,25,G,"SEL RESET"
+    ; Show the last directional input until the next attack or reset.
+    lda roundtime
+    beq labClear
+    lda respawn
+    bne labClear
+    lda action
+    beq labRead
+    sta labMove
+labRead:
+    lda labMove
+    cmp #4
+    bcc overlay
+    asl
+    tax
+    ldy labNames-8,x
+    ldx #23*64+4
+    lda #C
+    jsr put
+    lda cbConnected
+    beq overlay
+    #at 25,23,G," HIT "
+    bra overlay
+labClear:
+    stz labMove
 overlay:
     lda state
     cmp #4
@@ -421,6 +446,11 @@ overlay:
     #at 12,8,G," FIGHT! "
 hud_done:
     rts
+labNames: .word labSweep, labSlam, labRise, labDive
+labSweep: .null " DOWN+Y     LOW SWEEP  "
+labSlam:  .null " DOWN+A     GROUND SLAM"
+labRise:  .null " UP+A       SKY BREAK  "
+labDive:  .null " AIR DOWN+A METEOR DIVE"
 showcount:
     #at 10,8,G,"  READY  3  "
     lda delay

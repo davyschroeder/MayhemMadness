@@ -330,6 +330,25 @@ ai_choose:
 ai_chase:
     lda ai_diff
     bmi ai_below
+    ; Sometimes intercept a descending opponent before committing to a jump.
+    cmp #12*16
+    bcc ai_aligned
+    cmp #37*16
+    bcs ai_above
+    lda ai_dist
+    cmp #20*16
+    bcs ai_above
+    lda vy,y
+    bmi ai_above
+    lda ai_dice
+    cmp #48
+    bcs ai_above
+    lda ai_dir
+    ora #btnU|btnA
+    sta pad,x
+    jmp ai_commit
+ai_above:
+    lda ai_diff
     cmp #22*16
     bcc ai_aligned
     ; Cross one-way platforms from underneath. Save the second jump until
@@ -381,6 +400,19 @@ ai_falling:
     bcs ai_approach
     lda vy,x
     bmi ai_commit
+    lda ground,x
+    bne ai_fastfall
+    lda ai_height
+    ; Keep the risky dive rare. A miss can carry the fighter offstage.
+    cmp #86*16
+    bcs ai_fastfall
+    lda ai_dice
+    cmp #8
+    bcs ai_fastfall
+    lda #btnD|btnA
+    sta pad,x
+    jmp ai_commit
+ai_fastfall:
     lda #btnD
     sta pad,x
     jmp ai_commit
@@ -449,6 +481,28 @@ ai_hit:
     cmp #88
     bcs ai_commit
 ai_strike:
+    ; Mix in low attacks on level ground. Leave stopping room for a slide.
+    lda ground,x
+    beq ai_standard
+    cmp ground,y
+    bne ai_standard
+    lda ai_dice
+    cmp #120
+    bcc ai_standard
+    cmp #124
+    bcs ai_slam
+    lda ai_risk
+    cmp #32*16
+    bcc ai_standard
+    lda ai_dir
+    ora #btnD|btnY
+    sta pad,x
+    bra ai_commit
+ai_slam:
+    lda #btnD|btnA
+    sta pad,x
+    bra ai_commit
+ai_standard:
     ; Quick pressure at low damage, heavier finishers at high damage.
     lda ai_dist
     cmp #22*16

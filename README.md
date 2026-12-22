@@ -32,9 +32,19 @@ Duels last up to 120 seconds. You have three lives. Stars show your remaining li
 | B or up | Jump, then tap again for an air jump. |
 | Down | Drop through a ledge or accelerate a fall. |
 | Y / A | Quick strike / heavy attack. |
+| Down + Y | **Low Sweep** slides forward and hits low. |
+| Down + A on the ground | **Ground Slam** sends a shockwave to both sides. |
+| Up + A | **Sky Break** knocks opponents upward. |
+| Down + A in the air | **Meteor Dive** spikes an airborne opponent or bounces a grounded rival up. |
 | X | Use a special. |
 | L or R | Guard on the ground. Time it just before impact for a parry. |
 | Start | Pause or resume on pad one. X restarts while paused. Select quits. |
+
+## Try the new moves.
+
+![Four directional attacks in Training, shown in slow motion](preview/moves.gif)
+
+In **Training**, try a direction and the attack button together. The strip below the platform shows the last directional move and lights up **HIT** when it connects. Press **Select** to reset. All ten fighters can use these moves alongside their own specials.
 
 ## Ten fighting styles.
 
@@ -51,7 +61,7 @@ Duels last up to 120 seconds. You have three lives. Stars show your remaining li
 | Cinder | Quake | Launch nearby fighters on either side. |
 | Moss | Sun arrow | Cover a horizontal approach with a fast projectile. |
 
-See the [fighter tables and timing windows](COMBAT.md) and [3,600 CPU matches](BALANCE.md) for the numbers behind the moves.
+See the [fighter tables and timing windows](COMBAT.md) and [7,200 CPU matches](BALANCE.md) for the numbers behind the moves.
 
 ## From the cartridge.
 
@@ -98,8 +108,8 @@ The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1
 
 | File | SHA-256 |
 | --- | --- |
-| MayhemMadness.sfc | `71492d2207b9ddc73fb626882bbc30b1b9af8ec8e2377cc2b97a2ff05e36afdd` |
-| MayhemMadness.smc | `15d89ecf3f96a7ada10a50ac880112ddd190ae169459ed8707507c569526d1e2` |
+| MayhemMadness.sfc | `da54c37b0fa57d2895a548b5c3cb66c838c90fc1262a7f80ec5d75bc014081e9` |
+| MayhemMadness.smc | `75da27d21283012922cfdef22105416aa985095120d01a94f4387fa166597f55` |
 
 To replay the Arcade Tour smoke test with a local Snes9x libretro core, run the following after building. Fighter ID 1 selects Bolt. The test reads the game state for steering and sends regular controller input.
 
@@ -112,6 +122,14 @@ build/arcade MayhemMadness.smc 1 --skip-b
 ```
 
 The default run checks the animated intro and the full tour. Each skip test holds the button into the title screen and checks that a fresh press is needed to continue.
+
+The [directional attack tests](tests/moves.c) set up specific positions in Versus, then drive both controllers. They check attack windows, damage, effect tiles, knockback, simultaneous hits, buffering, platform controls, guard breaks and parries across the roster.
+
+```sh
+cc -std=c99 -O2 tests/moves.c /absolute/path/snes9x_libretro.so -o build/moves
+build/moves MayhemMadness.smc
+build/moves MayhemMadness.sfc
+```
 
 The [balance harness](BALANCE.md) builds a separate accelerated test ROM. The release has been tested with Snes9x 1.63. Physical hardware and PAL timing remain unverified.
 

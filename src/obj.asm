@@ -1,4 +1,5 @@
-; Four large OBJ slots carry two foreground effects and two animated fighters.
+; Two foreground effects and two animated fighters occupy large OBJ slots.
+; The two back halves of the ground shockwaves use slots 34 and 35.
 ; Smaller objects are reserved for markers, projectiles and scenery particles.
 ox = $40
 oy = $42
@@ -56,6 +57,8 @@ noshot:
     cmp #224
     bpl offscreen
     jsr display_pose
+    sta oframe
+    cmp #0
     bne no_bob
     lda ticks
     clc
@@ -70,7 +73,7 @@ no_bob:
     and #3
     beq oskip
 visible:
-    jsr display_pose
+    lda oframe
     asl
     tay
     lda frames,y
@@ -95,6 +98,8 @@ first_body:
     bne effect_guard
     lda action,x
     beq oskip
+    cmp #4
+    bcs directional_fx
     lda elapsed,x
     cmp #3
     bcc oskip
@@ -116,8 +121,17 @@ effect_guard:
     lda #$3700
     bra effect_draw
 effect_hit:
+    cmp #7
+    bne impact_fade
+    lda cbHitStyle,x
+    cmp #13
+    bcc basic_hit
+    lda #$3fcc
+    bra effect_draw
+impact_fade:
     cmp #4
     bcc fine_hit
+basic_hit:
     lda #$3504
     bra effect_draw
 fine_hit:
@@ -156,6 +170,122 @@ effect_draw:
     asl
     tay
     jmp place_big
+; Follow the strike with moving arcs. Age is frozen during hitstop.
+directional_fx:
+    asl
+    tay
+    lda elapsed,x
+    sec
+    sbc cbMoveStart-8,y
+    bmi oskip
+    sta oframe
+    cpy #8
+    beq sweep_fx
+    cpy #10
+    beq slam_fx
+    cpy #12
+    beq launch_fx
+    lda ground,x
+    bne meteor_landing
+    lda elapsed,x
+    cmp #22
+    bcs oskip
+    lda elapsed,x
+    and #2
+    clc
+    adc #6
+    adc oy
+    sta oy
+    lda #$35c4
+    bra effect_draw
+meteor_landing:
+    lda elapsed,x
+    sec
+    sbc #19
+    sta oframe
+    bra slam_fx
+sweep_fx:
+    lda oframe
+    cmp #8
+    bcs oskip
+    asl
+    adc #8
+    jsr offset_front
+    lda #$3788
+    bra effect_draw
+launch_fx:
+    lda oframe
+    cmp #8
+    bcs oskip
+    asl
+    asl
+    adc #2
+    sta ody
+    lda oy
+    sec
+    sbc ody
+    cmp #$ffe1
+    bmi oskip
+    sta oy
+    lda #10
+    jsr offset_front
+    lda #$39c0
+    bra effect_draw
+slam_fx:
+    lda oframe
+    cmp #9
+    bcs oskip
+    cmp #2
+    bcs spreading
+    lda #$358c
+    bra effect_draw
+spreading:
+    ; Offset from the centre by 11..23 pixels. Draw the back half behind
+    ; the actor and the opposite plume on the main foreground layer.
+    asl
+    adc #7
+    sta ody
+    lda ox
+    sec
+    sbc ody
+    cmp #256
+    bcc left_place
+    cmp #$ffe1
+    bcc right_crest
+    ; A partly visible left plume needs its ninth X bit in the high table.
+    pha
+    lda #$10
+    cpx #0
+    beq left_bit
+    lda #$40
+left_bit:
+    ora OAM+520
+    sta OAM+520
+    pla
+    and #255
+left_place:
+    sta obits
+    txa
+    asl
+    tay
+    lda oy
+    xba
+    and #$ff00
+    ora obits
+    sta OAM+136,y
+    lda #$75c8
+    sta OAM+138,y
+    lda OAM+520
+    ora #$00a0
+    sta OAM+520
+right_crest:
+    lda ox
+    clc
+    adc ody
+    sta ox
+    stz oflip
+    lda #$35c8
+    bra effect_draw
 offset_front:
     ldy face,x
     beq facing_right
@@ -436,6 +566,9 @@ wy: .word 12,40,67,103,10,88,107,55,36,118,25,78,91,122,17,59,39,66,100,31
 ; Give heavy blows a readable wind-up, and return the arm during recovery.
 ; This changes presentation only. The damage windows remain in combat.asm.
 display_pose:
+    lda action,x
+    cmp #4
+    bcs directional_pose
     lda pose,x
     cmp #3
     beq quick_anim
@@ -486,6 +619,67 @@ return_pose:
 air_recover:
     lda #2
     rts
+
+; Compose the new moves from individual poses in each fighter's own atlas.
+; The first existing pose at contact is supplied by the combat routine.
+directional_pose:
+    asl
+    tay
+    lda elapsed,x
+    cmp cbMoveStart-8,y
+    bcc pre_swing
+    cmp cbMoveStop-8,y
+    bcs follow_through
+    cpy #14
+    beq dive_pose
+    cpy #12
+    beq rise_pose
+    cpy #8
+    bne contact_pose
+    lda elapsed,x
+    cmp #6
+    bcs low_pose
+contact_pose:
+    lda pose,x
+    rts
+pre_swing:
+    cpy #10
+    bne winding
+    lda elapsed,x
+    cmp #5
+    bcc winding
+    ; A shallow hop telegraphs the slam. Land on the impact frame.
+    sec
+    sbc #5
+    asl
+    tay
+    lda oy
+    sec
+    sbc hop_arc,y
+    sta oy
+    bra air_recover
+hop_arc: .word 2,4,5,4,2
+low_pose:
+    lda #4
+    rts
+rise_pose:
+    lda elapsed,x
+    cmp #9
+    bcs air_recover
+    lda #3
+    rts
+dive_pose:
+    lda ground,x
+    bne low_pose
+    bra air_recover
+follow_through:
+    sec
+    sbc cbMoveStop-8,y
+    cmp #4
+    bcs return_pose
+    cpy #12
+    beq air_recover
+    bra winding
 
 ; Thin, offset speed lines on fast horizontal travel and ejections.
 trail:

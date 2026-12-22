@@ -202,12 +202,32 @@ cbReadHeavy:
     lda pressed,x
     and #btnA
     beq cbReadQuick
+    lda pad,x
+    bit #btnD
+    bne cbQueueDown
+    bit #btnU
+    beq cbPlainHeavy
+    ; A simultaneous Up is part of the launcher, not a jump.
+    stz cbJumpBuf,x
+    lda #6
+    bra cbQueue
+cbQueueDown:
+    ; Choose ground or air on execution, including a buffered landing.
+    lda #5
+    bra cbQueue
+cbPlainHeavy:
     lda #2
     bra cbQueue
 cbReadQuick:
     lda pressed,x
     and #btnY
     beq cbAge
+    lda pad,x
+    and #btnD
+    beq cbPlainQuick
+    lda #4
+    bra cbQueue
+cbPlainQuick:
     lda #1
 cbQueue:
     sta cbIntent,x
@@ -229,6 +249,16 @@ cbMaybeHeavy:
     cmp #31
     bra cbCheckDone
 cbIsSpecial:
+    cmp #3
+    beq cbAgeSpecial
+    phy
+    asl a
+    tay
+    lda elapsed,x
+    cmp cbMoveEnd-8,y
+    ply
+    bra cbCheckDone
+cbAgeSpecial:
     lda elapsed,x
     cmp cbDuration,y
 cbCheckDone:
@@ -258,6 +288,13 @@ cbFree:
     jsr audio_play
     bra cbCheckGuard
 cbTryDrop:
+    ; Do not drop through a ledge when starting a directional attack.
+    lda cbBuffer,x
+    beq cbPlainDrop
+    lda cbIntent,x
+    cmp #4
+    bcs cbCheckGuard
+cbPlainDrop:
     lda pressed,x
     and #btnD
     beq cbCheckGuard
@@ -374,7 +411,21 @@ cbCheckAttack:
     stz cbConnected,x
     stz elapsed,x
     lda cbIntent,x
+    cmp #5
+    bne cbCommit
+    ldy ground,x
+    bne cbCommit
+    lda #7
+cbCommit:
     sta action,x
+    cmp #4
+    bcc cbBasic
+    ; Age zero is part of the windup. Anchor the stomp immediately.
+    cmp #5
+    bne cbAttackMotion
+    stz vx,x
+    bra cbPhysics
+cbBasic:
     cmp #3
     bne cbPhysics
     lda cbCooldown,y
@@ -386,6 +437,10 @@ cbAttackMotion:
     lda action,x
     cmp #3
     beq cbSpecialMotion
+    bcc cbNormalMotion
+    jsr cbDirectionalMotion
+    bra cbPhysics
+cbNormalMotion:
     cmp #2
     beq cbCharge
     lda elapsed,x
@@ -444,6 +499,19 @@ cbApplyY:
     adc py,x
     sta py,x
     jsr cbLand
+    ; Land in the brief impact window even when diving from a low jump.
+    lda action,x
+    cmp #7
+    bne cbCheckBounds
+    lda ground,x
+    beq cbCheckBounds
+    lda elapsed,x
+    cmp #19
+    bcs cbCheckBounds
+    lda #19
+    sta elapsed,x
+    jsr cbThump
+cbCheckBounds:
     lda px,x
     cmp #$fd80
     bmi cbFallout
@@ -473,6 +541,56 @@ cbKeepLife:
     sta shake
     lda #5
     sta freeze
+    rts
+
+; Low Sweep, Ground Slam, Sky Break and Meteor. The same timing table
+; drives hit detection, the fighter poses and the directional artwork.
+cbMoveStart:  .word 4,10,6,4
+cbMoveStop:   .word 10,15,12,22
+cbMoveEnd:    .word 21,34,27,34
+cbMoveDamage: .word 8,12,11,13
+cbMoveForce:  .word 32,42,40,47
+cbMoveReach:  .word 27*16,31*16,22*16,19*16
+cbMoveHeight: .word 12*16,14*16,24*16,21*16
+cbMoveOffset: .sint -4*16,0,15*16,-9*16
+cbDirectionalMotion:
+    cmp #7
+    bne cbWindup
+    lda elapsed,x
+    cmp #4
+    bcs cbPlunge
+    ; Briefly suspend the diver and cut sideways drift.
+    lda #$fffc
+    sta vy,x
+    lda #10
+    jmp cbFriction
+cbPlunge:
+    bne cbMotionDone
+    lda #100
+    sta vy,x
+    bra cbWhoosh
+cbWindup:
+    asl a
+    tay
+    lda elapsed,x
+    cmp cbMoveStart-8,y
+    bne cbMotionDone
+    cpy #8
+    bne cbStrongMove
+    lda #40
+    jsr cbForward
+    lda #7
+    jmp audio_play
+cbStrongMove:
+    cpy #10
+    bne cbWhoosh
+cbThump:
+    lda #3
+    sta shake
+cbWhoosh:
+    lda #8
+    jmp audio_play
+cbMotionDone:
     rts
 
 ; A is a positive horizontal damping rate.
@@ -678,7 +796,8 @@ cbNoPush:
     rts
 
 ; First detect contacts for both fighters, then resolve trades. cbStyle is
-; 1 quick, 2 heavy, or 3 + kind for specials. A connected attack cannot retrigger.
+; 1 quick, 2 heavy, 3 + kind for specials, 13..16 for directional attacks.
+; A connected attack cannot retrigger.
 cbDetect:
     lda respawn,x
     ora stock,x
@@ -746,6 +865,7 @@ cbMelee:
     sta cbStyle
     cmp #3
     beq cbSpecialCheck
+    bcs cbDirectionalCheck
     cmp #2
     beq cbHeavyCheck
     lda elapsed,x
@@ -863,6 +983,45 @@ cbAbs:
     inc a
 cbAbsDone:
     rts
+cbDirectionalCheck:
+    ; X indexes the attacker, Y the victim. Temporarily index by action.
+    phy
+    asl a
+    tay
+    lda elapsed,x
+    cmp cbMoveStart-8,y
+    bcc cbOutOfWindow
+    cmp cbMoveStop-8,y
+    bcs cbOutOfWindow
+    lda cbMoveDamage-8,y
+    sta cbDmg
+    lda cbMoveForce-8,y
+    sta cbPower
+    lda cbMoveReach-8,y
+    sta cbReach
+    lda cbMoveHeight-8,y
+    sta cbHeight
+    lda cbDiffY
+    clc
+    adc cbMoveOffset-8,y
+    sta cbDiffY
+    ply
+    lda action,x
+    clc
+    adc #9
+    sta cbStyle
+    cmp #14
+    bcc cbContact
+    beq cbAround
+    cmp #16
+    bcc cbContact
+    ; A meteor spikes airborne opponents and pops grounded ones up.
+    lda ground,y
+    beq cbAround
+    lda #14
+    sta cbStyle
+    bra cbAround
+
 cbSpecialProfile:
     phy
     lda kind,x
@@ -956,8 +1115,11 @@ cbUsePercent:
     asl a
     tay
     lda cbHitStyle,x
+    cmp #13
+    beq cbLight
     cmp #1
     bne cbStrong
+cbLight:
     lsr cbScaled
     lda #7
     sta cbPower
@@ -1003,6 +1165,10 @@ cbKnockback:
     adc #20
     sta cbHeight
     lda cbHitStyle,x
+    cmp #16
+    beq cbSpike
+    cmp #14
+    bcs cbUpward
     cmp #3
     beq cbUpward
     cmp #6
@@ -1030,6 +1196,13 @@ cbHook:
     sta cbPower
     lda #23
     sta cbHeight
+    bra cbLaunch
+cbSpike:
+    lda cbPower
+    eor #$ffff
+    inc a
+    sta cbHeight
+    lsr cbPower
     bra cbLaunch
 cbUpward:
     lda cbPower
@@ -1072,6 +1245,22 @@ cbGuardPose:
 cbAttackPose:
     lda action,x
     beq cbMovePose
+    cmp #4
+    bcc cbBasicPose
+    asl a
+    tay
+    lda elapsed,x
+    cmp cbMoveStart-8,y
+    bcc cbCrouch
+    cmp cbMoveStop-8,y
+    bcs cbMovePose
+    lda cbMovePoseID-8,y
+    bra cbSavePose
+cbCrouch:
+    lda #7
+    bra cbSavePose
+cbMovePoseID: .word 3,4,5,2
+cbBasicPose:
     clc
     adc #2
     bra cbSavePose
