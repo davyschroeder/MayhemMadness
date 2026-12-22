@@ -197,6 +197,34 @@ ai_recover:
 ai_can_act:
     lda action,x
     beq ai_defend
+    ; On Normal and Expert, delay a heavy against a guard or a rival
+    ; just beyond reach. Only continue holding A, never read their pad.
+    cmp #2
+    bne ai_coast
+    lda level
+    beq ai_coast
+    lda ground,x
+    beq ai_coast
+    lda cbHeavyHeld,x
+    beq ai_coast
+    lda elapsed,x
+    cmp #9
+    bcs ai_coast
+    lda cbChargeTicks,x
+    cmp #32
+    bcs ai_coast
+    lda guard,y
+    bne ai_charge
+    lda ai_dist
+    cmp #31*16
+    bcc ai_coast
+    cmp #48*16
+    bcs ai_coast
+ai_charge:
+    lda #btnA
+    sta pad,x
+    bra ai_brake
+ai_coast:
     ; Coast during committed attacks and steer back when near a ledge.
     lda ai_risk
     cmp #24*16

@@ -18,6 +18,7 @@ roundtime = $24
 ; $26..$7f UI, renderer and music
 rush = $2e            ; final-life tempo change already sent this round
 labMove = $56         ; last attack shown in Training
+resultRow = $58       ; rematch / roster / stage / title. Arcade skips stage.
 ; $80..$bf combat scratch
 ; $c0..$ff AI scratch
 kind = $0100          ; character 0..9

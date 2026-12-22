@@ -10,7 +10,8 @@ Each fighter starts with three lives. Damage raises the distance of the next lau
 | B or D-pad up | Jump. Tap again in flight for a second jump. |
 | D-pad down | Tap to drop through an upper platform. Hold while descending to fall faster. |
 | Y | Quick strike. Useful for interrupting a slower move. |
-| A | Heavy strike. Six pixels more reach than a quick strike and stronger launch scaling. |
+| Tap A | Heavy strike. Six pixels more reach than a quick strike and stronger launch scaling. |
+| Hold A, then release | Power Strike. Watch the meter below your name and let go to strike. |
 | Down + Y | Low Sweep. Slide into a low strike. |
 | Down + A | Ground Slam on a platform, Meteor Dive in the air. |
 | Up + A | Sky Break. Catch a jumping rival overhead. |
@@ -20,6 +21,20 @@ Each fighter starts with three lives. Damage raises the distance of the next lau
 | Select in training | Restore both fighters to their starting positions and clear damage. |
 
 Walking off an edge leaves a four-frame grace period for a ground jump. After that, one air jump remains. Save the air jump to recover from a launch. Aim a rush back toward the platform when recovering. A rush toward the outside edge can cost you a life.
+
+## Power Strike.
+
+Hold A without Up or Down. The startup freezes just before the swing while your opponent can still move or interrupt you. Release to strike immediately once charging has started. Keep holding to fire automatically when the meter turns gold. Guard or parry an incoming Power Strike with L or R. A well-timed quick strike can interrupt the windup.
+
+| Extra frames held | Damage bonus | Extra reach |
+| ---: | ---: | ---: |
+| 0–7 | 0 | 0 px |
+| 8 | +1 | 1 px |
+| 32 | +4 | 4 px |
+| 56–59 | +7 | 7 px |
+| 60 | +10 | 7 px |
+
+Each eight extra frames add one point of damage and one pixel of reach until the final bonus. Each two add one unit of launch force. The maximum adds about one second to the normal windup and brings total damage to 22–26% depending on the fighter. Releasing early and tapping A again cannot restart the charge mid-swing. Up + A and Down + A keep their directional attacks even when held.
 
 ## Directional attacks.
 
@@ -74,7 +89,7 @@ Speed and jump are the maximum running speed and initial upward impulse in sixte
 
 ## Timing and defense.
 
-The simulation counts the input frame as zero. A quick strike can hit on frames 3 through 6 and ends on frame 16. A heavy strike can hit on frames 9 through 13 and ends on frame 31. Attacks connect once. Both contact checks run before either hit resolves, so simultaneous hits can trade. A six-frame input buffer can carry a tap through the end of recovery. The simulation pauses briefly on impact.
+The simulation counts the input frame as zero. A quick strike can hit on frames 3 through 6 and ends on frame 16. A heavy strike can hit on frames 9 through 13 and ends on frame 31. Charging holds the heavy attack at age 8, delaying its active and recovery frames by the time held. Attacks connect once. Both contact checks run before either hit resolves, so simultaneous hits can trade. A six-frame input buffer can carry a tap through the end of recovery. The simulation pauses briefly on impact.
 
 Guard starts with 60 energy and costs one per held frame. During the first four frames, a block costs no additional energy and has little pushback. A later block costs twice the incoming damage. If that empties the meter, the defender is stunned for 23 frames and cannot guard for 58 frames. Simply holding until empty locks guard for 45 frames. Free movement recharges the meter.
 

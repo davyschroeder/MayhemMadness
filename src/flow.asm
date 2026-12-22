@@ -211,7 +211,7 @@ to_stage:
     jsr scene
     jmp accept
 pickstage:
-    lda pressed
+    jsr shared_keys
     bit #btnSel
     bne to_roster
     bit #OK
@@ -297,18 +297,59 @@ paused:
     beq creturn
     dec state
     jmp tap
-results:
-    inc roundtime
-    lda roundtime
-    cmp #42
-    bcc creturn
+; Use new presses only. Held combat buttons must not accept a results option.
+; In Versus either player can make a choice, including the next arena.
+shared_keys:
     lda pressed
+    ldx mode
+    cpx #2
+    bne shared_done
+    ora pressed+2
+shared_done:
+    rts
+results:
+    jsr shared_keys
     bit #btnSel
     bne title_enter
     bit #btnX
     bne change_select
-    bit #OK
+    bit #(btnU | btnLft)
+    bne result_up
+    bit #(btnD | btnRgt)
+    bne result_down
+    bit #(OK | btnY)
     beq creturn
+    lda resultRow
+    beq replay
+    cmp #1
+    beq change_select
+    cmp #2
+    bne title_enter
+    jsr accept
+    jmp to_stage
+result_up:
+    lda resultRow
+    dec a
+    and #3
+    cmp #2
+    bne result_pick
+    ldx mode
+    bne result_pick
+    dec a
+    bra result_pick
+result_down:
+    lda resultRow
+    inc a
+    and #3
+    cmp #2
+    bne result_pick
+    ldx mode
+    bne result_pick
+    inc a
+result_pick:
+    sta resultRow
+    jmp tap
+replay:
     lda mode
     bne startfight
     lda winner

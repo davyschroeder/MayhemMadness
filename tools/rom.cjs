@@ -4,11 +4,22 @@ const test=process.argv.includes('--test');
 const file=test?'build/test.sfc':'MayhemMadness.sfc';
 const name=test?'test':'game';
 fs.mkdirSync('build',{recursive:true});
-cp.execFileSync(process.env.TASS||'64tass',['--m65816','-a','-B','-C','-b','-D','TEST='+(test?1:0),'-l','build/'+name+'.lbl','-o','build/code.bin','src/main.asm'],{stdio:'inherit'});
+// Leave space for engine code in bank zero. Continue the IPL transfer
+// at $09:D600 just after the alternate fighter palettes in bank nine.
+const split=0x4000, tail=0x09d600;
+const defines=['TEST='+(test?1:0),'AUDIO_FIRST='+split,'AUDIO_TAIL='+tail];
+cp.execFileSync(process.env.TASS||'64tass',['--m65816','-a','-B','-C','-b',...defines.flatMap(d=>['-D',d]),'-l','build/'+name+'.lbl','-o','build/code.bin','src/main.asm'],{stdio:'inherit'});
 const data=Buffer.alloc(512*1024,255);
 for(let i=0;i<=(test?0:15);i++){
  const b=fs.readFileSync(i===0?'build/code.bin':'build/bg'+i+'.bin');
  assert.equal(b.length,32768); b.copy(data,i*32768);
+}
+if(!test){
+ const audio=fs.readFileSync('assets/audio.bin');
+ const offset=(tail>>>16)*32768+(tail&0x7fff);
+ assert(audio.length>split && (tail&0x7fff)+audio.length-split<=32768,'Audio tail outside bank 9');
+ assert(data.subarray(offset,offset+audio.length-split).every(b=>b===0),'Audio overlaps graphics');
+ audio.copy(data,offset,split);
 }
 const checksum=b=>b.reduce((a,v)=>(a+v)&65535,0);
 const sum=checksum(data);

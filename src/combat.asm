@@ -32,6 +32,9 @@ cbIntent   = $0174
 cbNoHit    = $0178
 cbGuardAge = $017c
 cbJumpBuf  = $0180
+cbChargeTicks = $0184  ; extra held frames after normal A windup
+cbHeavyHeld   = $0188  ; nonzero only while the original press is held
+cbChargeMax   = 60
 
 combat_init:
     ldx #$00ba
@@ -71,7 +74,7 @@ cbZeroSelf:
     clc
     adc #4
     tax
-    cpx #$0080
+    cpx #$0088
     bcc cbZeroSelf
     plx
     stz vx,x
@@ -245,6 +248,31 @@ cbAge:
 cbMaybeHeavy:
     cmp #2
     bne cbIsSpecial
+    ; A tap keeps the original startup. A continuous hold parks the swing
+    ; on the final windup frame. Physics, vulnerability and the opponent run.
+    lda pad,x
+    and cbHeavyHeld,x
+    beq cbDisarm
+    lda elapsed,x
+    cmp #9
+    bne cbHeavyAge
+    lda cbChargeTicks,x
+    cmp #cbChargeMax
+    bcs cbDisarm
+    inc cbChargeTicks,x
+    dec elapsed,x
+    lda cbChargeTicks,x
+    cmp #8
+    beq cbChime
+    cmp #32
+    bne cbHeavyAge
+cbChime:
+    lda #13
+    jsr audio_play
+    bra cbHeavyAge
+cbDisarm:
+    stz cbHeavyHeld,x
+cbHeavyAge:
     lda elapsed,x
     cmp #31
     bra cbCheckDone
@@ -265,6 +293,8 @@ cbCheckDone:
     bcc cbOngoing
     stz action,x
     stz elapsed,x
+    stz cbChargeTicks,x
+    stz cbHeavyHeld,x
     bra cbFree
 cbOngoing:
     ; Friction damps the lunge while leaving a short committed attack window.
@@ -418,6 +448,13 @@ cbCheckAttack:
     lda #7
 cbCommit:
     sta action,x
+    cmp #2
+    bne cbNotHeavy
+    lda pad,x
+    and #btnA
+    sta cbHeavyHeld,x
+    bra cbPhysics
+cbNotHeavy:
     cmp #4
     bcc cbBasic
     ; Age zero is part of the windup. Anchor the stomp immediately.
@@ -456,6 +493,11 @@ cbCharge:
     cmp #9
     bne cbPhysics
     lda #8
+    ldy cbChargeTicks,x
+    cpy #8
+    bcc cbSwing
+    lda #9
+cbSwing:
     jsr audio_play
     lda #31
     jsr cbForward
@@ -526,6 +568,8 @@ cbCheckBounds:
 cbFallout:
     stz shot,x
     stz action,x
+    stz cbChargeTicks,x
+    stz cbHeavyHeld,x
     stz guard,x
     stz stun,x
     lda #46
@@ -904,8 +948,32 @@ cbHeavyCheck:
     adc #6*16
     sta cbReach
     ply
-    lda #50
+    ; Up to seven extra pixels of reach. Each eight frames add one
+    ; damage point, with a larger reward for committing to the full windup.
+    lda cbChargeTicks,x
+    lsr a
+    clc
+    adc #50
     sta cbPower
+    lda cbChargeTicks,x
+    and #$fff8
+    asl a
+    clc
+    adc cbReach
+    sta cbReach
+    lda cbChargeTicks,x
+    cmp #cbChargeMax
+    bcc cbPartial
+    lda #10
+    bra cbBonus
+cbPartial:
+    lsr a
+    lsr a
+    lsr a
+cbBonus:
+    clc
+    adc cbDmg
+    sta cbDmg
     lda #21*16
     sta cbHeight
     bra cbContact
@@ -1088,6 +1156,8 @@ cbIgnoreApply:
 cbImpact:
     stz action,x
     stz elapsed,x
+    stz cbChargeTicks,x
+    stz cbHeavyHeld,x
     stz cbBuffer,x
     stz cbJumpBuf,x
     stz cbGrace,x

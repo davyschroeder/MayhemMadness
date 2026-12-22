@@ -190,6 +190,7 @@ drawmatch:
     lda #4
 scorewin:
     sta winner
+    stz resultRow
     lda #7
     sta state
     stz roundtime

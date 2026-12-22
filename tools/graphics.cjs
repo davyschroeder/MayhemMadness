@@ -36,6 +36,23 @@ for(let ch=0;ch<256;ch++){
    prev=f;
  }
 }
+// The unused high control codes form a continuous, high-contrast selection
+// bar in the results menu. Index 1 is the ink, 2 and 3 the two gold tones.
+for(let ch=1;ch<=31;ch++){
+ const symbol=ch<=26?String.fromCharCode(64+ch):[' ','>','<'][ch-27];
+ const rows=glyphs[symbol]||[];
+ for(let y=0;y<8;y++){
+   const i=(128+ch)*16+2*y;
+   if(ch>=30){
+     font[i]=255;
+     font[i+1]=y===(ch===30?6:1)?255:0;
+   }else{
+     const f=((rows[y]||0)<<2)|((rows[y]||0)<<1);
+     font[i]=y===7?0:255;
+     font[i+1]=255^f;
+   }
+ }
+}
 const ui=Buffer.alloc(32);
 [0xf4f8ff,0xffdb44,0xff7860,0x52eeff].forEach((col,i)=>{
  [0,0x090d27, [0xb7cbea,0xff9918,0xff3848,0x25baff][i],col].forEach((n,j)=>ui.writeUInt16LE(pack(n),i*8+j*2));
@@ -69,7 +86,6 @@ for (let y=0;y<32;y++)for(let x=0;x<32;x++){
  if(d<5+11*(.5+.5*Math.cos(angle*8))**5)pixel(4,x,y,d<4?3:d<9?4:2);
  if(d>9&&d<15&&a>-4&&b<12)pixel(8,x,y,d>13?3:2);
  if(d>11&&d<15&&((x+y)%3!==0))pixel(12,x,y,d>13?2:3);
- if(d<4+11*(.5+.5*Math.cos(angle*5))**3)pixel(64,x,y,d<5?3:2);
  if(d>10&&d<15&&b>0)pixel(68,x,y,d>13?3:2);
  if(((x+y*2)%9===0)&&d>6&&d<15)pixel(72,x,y,4);
  if(Math.abs(b)<2 && x>1 && x<31)pixel(76,x,y,Math.abs(b)<1?3:2);
@@ -85,7 +101,7 @@ const small=[
  ['00000000','00000000','00000000','00111100','01111110','11111111','00000000','00000000']
 ];
 small.forEach((s,t)=>s.forEach((r,y)=>[...r].forEach((c,x)=>pixel(128+t,x,y,+c))));
-// Directional moves in the unused bottom half of the 4bpp OBJ page.
+// Hand-drawn effects in the 4bpp OBJ page.
 // Each dot is transparent. 1 = ink, 2 = palette accent, 3 = white,
 // 4 = lemon, 5 = orange, 6 = turquoise and 7 = indigo.
 function fx(tile,top,rows,mirror=false) {
@@ -98,6 +114,45 @@ function fx(tile,top,rows,mirror=false) {
    }
  });
 }
+// Charge release. The fist enters from the left under two lightning forks.
+fx(64, 0, [
+ '........72..........2',
+ '..........26.........26',
+ '...........16662......731...4',
+ '.............1666662...231.434',
+ '........3......263..1...16..4',
+ '..............1631...5..76',
+ '.............1663331..4..31',
+ '.....7.........1726332.4.431',
+ '......26.....725.76.63343341.52',
+ '.......1666...14...76333335.43',
+ '...17...733366634.146634344431',
+ '....26666.713333344433343342',
+ '......233336663333333433431...2',
+ '.6..77...71666663333433331.26',
+ '...122266666633333333333436631',
+ '17333333333333333333333333333364',
+ '..17722666666666633333334336671',
+ '.......11..172663333433331...1',
+ '...262....12663333343343442',
+ '.73....172663336443343313441.4',
+ '......233333667.45324151.541',
+ '.....26672..1..543126..4..51',
+ '...721..2....54..163...15..14',
+ '......76...1..72361.7...4...5',
+ '....162....726331....26.1',
+ '.....1....26173362....16',
+ '...............261.....3',
+ '..........722267.........6',
+ '.......22661......4',
+ '......621........434',
+ '..................4'
+]);
+// Four 8x8 spark frames on the tile row directly below the small objects.
+fx(144, 2, ['...7', '...36', '...62']);
+fx(145, 1, ['....2', '...76', '..2636', '...362', '...2']);
+fx(146, 0, ['....2', '....6', '...63..4', '.263336', '...3362', '.4.36', '...6', '...7']);
+fx(147, 0, ['....4', '.2..3..6', '..26342', '.4633364', '4633362', '.2636.6', '6..3...2', '...4']);
 // A skate of ice hugging the floor.
 fx(136, 15, [
  '........................17',

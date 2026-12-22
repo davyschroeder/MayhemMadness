@@ -100,21 +100,17 @@ first_body:
     beq oskip
     cmp #4
     bcs directional_fx
+    ; Y and tapped A use only the fighter animation. Contact sparks
+    ; belong to the defender, so a miss never draws an attack outline.
+    cmp #2
+    bcc oskip
+    beq effect_heavy
     lda elapsed,x
     cmp #3
     bcc oskip
     cmp #18
     bcs oskip
-    lda action,x
-    cmp #3
-    beq effect_special
-    cmp #2
-    beq effect_heavy
-    lda elapsed,x
-    cmp #9
-    bcs oskip
-    lda #$3f4c
-    bra effect_front
+    bra effect_special
 oskip:
     rts
 effect_guard:
@@ -138,11 +134,79 @@ fine_hit:
     lda #$3f48
     bra effect_draw
 effect_heavy:
+    lda cbChargeTicks,x
+    beq oskip
     lda elapsed,x
+    cmp #9
+    bcc charge_sparks
+    cmp #14
+    bcs oskip
+    lda cbChargeTicks,x
     cmp #8
     bcc oskip
-    lda #$3f08
-    bra effect_front
+    lda #16
+    jsr offset_front
+    lda #$3740
+    bra effect_draw
+
+; Four small sparks spiral inward while A is held. Their phase follows
+; simulation time, so hitstop and pause freeze the charge animation too.
+charge_sparks:
+    lda cbChargeTicks,x
+    cmp #40
+    lda #$3790
+    bcc spark_color
+    lda #$3f90
+spark_color:
+    sta oattr
+    txa
+    asl
+    asl
+    asl
+    tay
+    lda cbChargeTicks,x
+    asl
+    and #30
+    tax
+    lda #4
+    sta oframe
+spark_next:
+    lda spark_y,x
+    clc
+    adc oy
+    cmp #224
+    bcs spark_skip
+    xba
+    sta obits
+    lda spark_x,x
+    clc
+    adc ox
+    cmp #249
+    bcs spark_skip
+    ora obits
+    sta OAM+144,y
+    txa
+    lsr
+    lsr
+    lsr
+    ora oattr
+    sta OAM+146,y
+spark_skip:
+    tya
+    clc
+    adc #4
+    tay
+    txa
+    clc
+    adc #8
+    and #30
+    tax
+    dec oframe
+    bne spark_next
+    ldx oactor
+    rts
+spark_x: .sint -13,-12,-11,-9,-6,-3, 2, 7, 13,19,24,29,33,33,32,28
+spark_y: .sint  20, 14,  9, 5, 0,-4,-7,-9,-10,-9,-7,-4, 1, 7,14,19
 effect_special:
     lda kind,x
     asl
@@ -595,7 +659,7 @@ loading_move:
     bra winding
 heavy_anim:
     lda elapsed,x
-    cmp #7
+    cmp #9
     bcc winding
     cmp #21
     bcs return_pose

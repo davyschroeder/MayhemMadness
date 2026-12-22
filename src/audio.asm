@@ -3,6 +3,11 @@
 ; Every wait is bounded so an absent APU cannot prevent gameplay.
 .al
 .xl
+; Standalone audio test cartridges may keep the full image in bank zero.
+audio_size = len(binary("../assets/audio.bin"))
+.weak
+AUDIO_FIRST = audio_size
+.endweak
 audio_init:
     php
     pha
@@ -36,8 +41,21 @@ audio_transfer:
     jsr audio_ack
     bne audio_return
     inx
-    cpx #(audio_image_end-audio_image)
+    cpx #AUDIO_FIRST
     bne audio_transfer
+.if AUDIO_FIRST < audio_size
+    ; Continue the same IPL transfer and 8-bit sequence counter across banks.
+audio_remainder:
+    lda AUDIO_TAIL-AUDIO_FIRST,x
+    sta $2141
+    txa
+    sta $2140
+    jsr audio_ack
+    bne audio_return
+    inx
+    cpx #audio_size
+    bne audio_remainder
+.endif
     ldy #$0200
     sty $2142
     stz $2141
@@ -92,7 +110,6 @@ audio_received:
     rts
 
 audio_image:
-    .binary "../assets/audio.bin"
-audio_image_end:
+    .binary "../assets/audio.bin",0,AUDIO_FIRST
 .al
 .xl

@@ -137,10 +137,11 @@ dguide:
     #at 3,7,W,"   DOWN     DROP / DIVE   "
     #at 3,8,W,"   B / UP   DOUBLE JUMP   "
     #at 3,9,W,"   Y        QUICK STRIKE  "
-    #at 3,10,W,"   A        HEAVY ATTACK  "
+    #at 3,10,W,"   TAP A    HEAVY ATTACK  "
     #at 3,11,W,"   X        SPECIAL       "
     #at 3,12,W,"   L / R    GUARD         "
     #at 3,13,W,"   START    PAUSE         "
+    #at 3,14,G,"   HOLD A   POWER STRIKE  "
     #at 3,15,C,"   DOWN+Y   LOW SWEEP     "
     #at 3,16,C,"   DOWN+A   GROUND SLAM   "
     #at 3,17,C,"   UP+A     SKY BREAK     "
@@ -326,7 +327,15 @@ core: .null "EMBER CORE"
 grove: .null "MOON GROVE"
 
 dgame:
+    lda state
+    cmp #7
+    bne live_objects
+    ; A frozen fighter or charge should not protrude under the results card.
+    jsr weather
+    bra hud_mode
+live_objects:
     jsr draw_objects
+hud_mode:
     lda mode
     cmp #4
     bne playerone
@@ -371,6 +380,16 @@ hudnames:
     ldx #2
     ldy #180
     jsr lives
+    lda state
+    cmp #7
+    beq nocharge
+    ldx #0
+    ldy #3*64+2
+    jsr charge_bar
+    ldx #2
+    ldy #3*64+38
+    jsr charge_bar
+nocharge:
     lda mode
     cmp #3
     beq dojo
@@ -415,6 +434,13 @@ training_foot:
     bne labClear
     lda action
     beq labRead
+    cmp #2
+    bne labRecord
+    ldx cbChargeTicks
+    cpx #8
+    bcc labRecord
+    lda #8
+labRecord:
     sta labMove
 labRead:
     lda labMove
@@ -446,11 +472,58 @@ overlay:
     #at 12,8,G," FIGHT! "
 hud_done:
     rts
-labNames: .word labSweep, labSlam, labRise, labDive
+labNames: .word labSweep, labSlam, labRise, labDive, labPower
 labSweep: .null " DOWN+Y     LOW SWEEP  "
 labSlam:  .null " DOWN+A     GROUND SLAM"
 labRise:  .null " UP+A       SKY BREAK  "
 labDive:  .null " AIR DOWN+A METEOR DIVE"
+labPower: .null " HOLD A    POWER STRIKE"
+; Separate meters for both pads. Keep the final amount during the strike.
+charge_bar:
+    lda cbChargeTicks,x
+    beq meter_done
+    lda elapsed,x
+    cmp #18
+    bcs meter_done
+    lda #G+65
+    sta HUD,y
+    lda #W+91
+    sta HUD+2,y
+    lda #W+93
+    sta HUD+20,y
+    lda #W+32
+    sta HUD+22,y
+    lda #C+35
+    sta ink
+    lda cbChargeTicks,x
+    cmp #cbChargeMax
+    bcc partial_meter
+    lda #G+35
+    sta ink
+    lda #8
+    bra meter_begin
+partial_meter:
+    lsr
+    lsr
+    lsr
+meter_begin:
+    sta field
+    ldx #8
+meter_loop:
+    dec field
+    bmi empty_cell
+    lda ink
+    bra store_cell
+empty_cell:
+    lda #W+46
+store_cell:
+    sta HUD+4,y
+    iny
+    iny
+    dex
+    bne meter_loop
+meter_done:
+    rts
 showcount:
     #at 10,8,G,"  READY  3  "
     lda delay
@@ -471,51 +544,58 @@ showpause:
     #at 8,12,W,"  SEL   QUIT    "
     rts
 showresult:
-    ldx #6*64+12
-    ldy #8
-    jsr minipanel
+    ldx #4*64+6
+    ldy #17
+    jsr panel
+    ; A thin upper and lower rule frame the live menu.
+    ldx #50
+result_rule:
+    lda #C+30
+    sta HUD+4*64+6,x
+    lda #C+31
+    sta HUD+20*64+6,x
+    dex
+    dex
+    bpl result_rule
     lda winner
     cmp #4
-    beq stalemate
+    bne victor_header
+stalemate:
+    #at 6,5,G,"     DRAW GAME      "
+    bra result_choices
+victor_header:
     lda winner
     bne won_by_two
+    lda mode
+    cmp #4
+    beq cpu_one
     lda mode
     bne won_by_one
     lda roundno
     cmp #8
     bne won_by_one
-    #at 6,7,G,"  ARCADE CHAMPION!  "
-    #at 6,11,W,"  START FOR TROPHY  "
+    #at 6,5,G,"  ARCADE CHAMPION!  "
+    bra show_victor
+cpu_one:
+    #at 6,5,P,"    CPU 1 WINS      "
     bra show_victor
 won_by_one:
-    lda mode
-    cmp #4
-    bne reallywon
-    #at 6,7,P,"    CPU 1 WINS      "
-    bra rematch
-reallywon:
-    #at 6,7,P,"   PLAYER 1 WINS    "
-    lda mode
-    bne rematch
-    #at 6,11,W,"  START NEXT FIGHT  "
+    #at 6,5,P,"   PLAYER 1 WINS    "
     bra show_victor
 won_by_two:
     lda mode
     cmp #4
     bne secondmode
-    #at 6,7,C,"    CPU 2 WINS      "
-    bra rematch
+    #at 6,5,C,"    CPU 2 WINS      "
+    bra show_victor
 secondmode:
     cmp #2
     beq second_win
-    #at 6,7,C,"      CPU WINS      "
-    bra rematch
+    #at 6,5,C,"      CPU WINS      "
+    bra show_victor
 second_win:
-    #at 6,7,C,"   PLAYER 2 WINS    "
-rematch:
-    #at 6,11,W,"   START REMATCH    "
+    #at 6,5,C,"   PLAYER 2 WINS    "
 show_victor:
-    #at 6,8,G,"                    "
     ldx winner
     lda kind,x
     asl
@@ -523,17 +603,79 @@ show_victor:
     ldy names,x
     lda namecenter,x
     sec
-    sbc #15*64
+    sbc #17*64
     tax
     lda #G
     jsr put
-    bra result_end
-stalemate:
-    #at 6,7,G,"     DRAW GAME      "
-    #at 6,11,W,"   START REMATCH    "
-result_end:
-    #at 6,12,W," X PICK    SEL QUIT "
+result_choices:
+    ldy #rematch_text
+    lda mode
+    bne first_option
+    ldy #retry_text
+    lda winner
+    bne first_option
+    ldy #next_text
+    lda roundno
+    cmp #8
+    bne first_option
+    ldy #trophy_text
+first_option:
+    ldx #8*64+12
+    lda #W
+    jsr put
+    #at 6,10,W,"   PICK FIGHTERS    "
+    lda mode
+    beq tour_choices
+    #at 6,12,W,"    CHANGE STAGE    "
+    #at 6,14,W,"    TITLE SCREEN    "
+    bra result_hint
+tour_choices:
+    #at 6,12,W,"    TITLE SCREEN    "
+result_hint:
+    #at 5,16,G," UP/DOWN    A/START OK"
+    #at 5,17,W," X PICK    SELECT QUIT"
+    lda mode
+    cmp #2
+    bne result_single
+    #at 5,19,C,"EITHER PLAYER CAN PICK"
+    bra highlight
+result_single:
+    #at 5,19,C,"     CONTROLLER 1     "
+highlight:
+    lda resultRow
+    ldy mode
+    bne row_ready
+    cmp #3
+    bne row_ready
+    dec a
+row_ready:
+    asl
+    tay
+    ldx row_pos,y
+    lda #G+28
+    sta HUD-2,x
+    lda #G+29
+    sta HUD+40,x
+    ldy #20
+    ; Solid highlight, rendered with the inverse capitals in tiles $81..$9a.
+row_glyph:
+    lda HUD,x
+    and #31
+    bne row_letter
+    lda #27
+row_letter:
+    ora #G
+    sta HUD,x
+    inx
+    inx
+    dey
+    bne row_glyph
     rts
+row_pos: .word 8*64+12,10*64+12,12*64+12,14*64+12
+rematch_text: .null "      REMATCH       "
+retry_text:   .null "       RETRY        "
+next_text:    .null "     NEXT FIGHT     "
+trophy_text:  .null "    CLAIM TROPHY    "
 percent:
     ldy #G
     cmp #55

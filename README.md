@@ -14,13 +14,21 @@ Open [MayhemMadness.smc](MayhemMadness.smc) or [MayhemMadness.sfc](MayhemMadness
 | --- | --- |
 | Arcade Tour | Pick a fighter and beat the other nine. Retry a loss or draw. After the last win, press Start to collect the trophy. |
 | VS CPU | Pick your fighter, your opponent and the arena. |
-| 2P Versus | Both players pick and lock in on their own controllers. Player one chooses the stage. Mirror matches give player two a second costume. |
+| 2P Versus | Both players pick and lock in on their own controllers. Either player can choose the stage. Mirror matches give player two a second costume. |
 | Training | Practise against a stationary rival with unlimited lives and no clock. Select resets the fight. |
 | CPU Showdown | Choose both CPUs and the arena, then watch the matchup. |
 
 On the roster, press A to lock in. X unlocks a local selection. When picking the CPU opponent, Select returns to your own fighter. On the arena screen, X rolls a random stage. A starts the match.
 
 ![Fighter select](preview/roster.png) ![Stage select](preview/arenas.png)
+
+## Play another round.
+
+![Player two wins on Frost Peak. Rematch is highlighted.](preview/results.png)
+
+In 2P Versus, **either controller** can use the results menu immediately. Press **Up / Down** to move the gold bar and **A / Start** to confirm. Choose a rematch, pick new fighters, change the arena or return to the title. **X** goes straight to the roster and **Select** returns to the title. Release any button held during the knockout before pressing it again.
+
+In Arcade Tour, the first option advances after a win, retries after a loss or draw, and opens the trophy after the ninth win. The tour picks the arena.
 
 ## Make the last life count.
 
@@ -31,7 +39,8 @@ Duels last up to 120 seconds. You have three lives. Stars show your remaining li
 | Left / right | Run and steer in the air. Let go on the ground to face your opponent. |
 | B or up | Jump, then tap again for an air jump. |
 | Down | Drop through a ledge or accelerate a fall. |
-| Y / A | Quick strike / heavy attack. |
+| Y / tap A | Quick strike / heavy attack. |
+| Hold A, then release | **Power Strike** builds damage, reach and knockback. A full meter releases automatically. |
 | Down + Y | **Low Sweep** slides forward and hits low. |
 | Down + A on the ground | **Ground Slam** sends a shockwave to both sides. |
 | Up + A | **Sky Break** knocks opponents upward. |
@@ -41,6 +50,10 @@ Duels last up to 120 seconds. You have three lives. Stars show your remaining li
 | Start | Pause or resume on pad one. X restarts while paused. Select quits. |
 
 ## Try the new moves.
+
+![Vex charges a Power Strike against Moss on Frost Peak](preview/power-strike.gif)
+
+Hold **A** without pressing Up or Down. Follow the meter under your name. Release to attack early or keep holding until it flashes gold for ten extra damage points. You can interrupt a rival who is charging. Quick strikes and tapped heavy attacks show a spark on contact and leave the space in front of the fighter clear on a miss.
 
 ![Four directional attacks in Training, shown in slow motion](preview/moves.gif)
 
@@ -108,8 +121,8 @@ The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1
 
 | File | SHA-256 |
 | --- | --- |
-| MayhemMadness.sfc | `da54c37b0fa57d2895a548b5c3cb66c838c90fc1262a7f80ec5d75bc014081e9` |
-| MayhemMadness.smc | `75da27d21283012922cfdef22105416aa985095120d01a94f4387fa166597f55` |
+| MayhemMadness.sfc | `f41e5fbff873d2e793d2225865deaa3a29855b4a3d2e30a0c59d90a47db17b67` |
+| MayhemMadness.smc | `52f6ded44c5109ceb81a17b9ec834269690fcb21bee5db517103af761e1bcd8a` |
 
 To replay the Arcade Tour smoke test with a local Snes9x libretro core, run the following after building. Fighter ID 1 selects Bolt. The test reads the game state for steering and sends regular controller input.
 
@@ -123,12 +136,17 @@ build/arcade MayhemMadness.smc 1 --skip-b
 
 The default run checks the animated intro and the full tour. Each skip test holds the button into the title screen and checks that a fresh press is needed to continue.
 
-The [directional attack tests](tests/moves.c) set up specific positions in Versus, then drive both controllers. They check attack windows, damage, effect tiles, knockback, simultaneous hits, buffering, platform controls, guard breaks and parries across the roster.
+The [combat tests](tests/moves.c) set up specific positions in Versus, then drive both controllers. They check ordinary strikes, manual and automatic release, the charge meters, damage, attack windows, effect tiles, knockback, simultaneous hits, buffering, platform controls, guard breaks and parries across the roster.
+
+The [results menu tests](tests/results.c) play ten 2P rounds using only controller input. They recreate the Moss versus Vex matchup on Frost Peak and check immediate input from either port, shortcuts, stage selection and buttons held across a knockout.
 
 ```sh
 cc -std=c99 -O2 tests/moves.c /absolute/path/snes9x_libretro.so -o build/moves
 build/moves MayhemMadness.smc
 build/moves MayhemMadness.sfc
+cc -std=c99 -O2 tests/results.c /absolute/path/snes9x_libretro.so -o build/results
+build/results MayhemMadness.smc
+build/results MayhemMadness.sfc
 ```
 
 The [balance harness](BALANCE.md) builds a separate accelerated test ROM. The release has been tested with Snes9x 1.63. Physical hardware and PAL timing remain unverified.

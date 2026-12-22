@@ -1,5 +1,5 @@
 /*
- * Directional combat regression tests for the release ROM, using Snes9x.
+ * Combat regression tests for the release ROM, using Snes9x.
  *   cc -std=c99 -O2 tests/moves.c /absolute/path/snes9x_libretro.so -o build/moves
  *   build/moves MayhemMadness.smc
  *
@@ -59,7 +59,7 @@ enum {
     KIND=0x100, PX=0x104, PY=0x108, VX=0x10c, VY=0x110, FACE=0x114,
     DAMAGE=0x11c, GROUND=0x120, JUMPS=0x124, STUN=0x128, ACTION=0x130,
     AGE=0x134, GUARD=0x138, ENERGY=0x13c, POSE=0x15c, LOCK=0x16c, GUARD_AGE=0x17c,
-    EFFECT_TILE=0x202
+    CHARGE=0x184, EFFECT_Y=0x201, EFFECT_TILE=0x202, SPARKS=0x290, HUD=0x800
 };
 static uint8_t *ram, fresh[0xc0];
 static int player, frame;
@@ -70,8 +70,8 @@ static void failed(const char *expr, int line) {
     fprintf(stderr, "%s, line %d: %s. Frame %d state %d P%d\n",
             scenario, line, expr, frame, get(STATE), player/2+1);
     for (int p=0; p<=2; p+=2)
-        fprintf(stderr, "id=%d act=%d age=%d pos=(%d,%d) vel=(%d,%d) ground=%d damage=%d guard=%d\n",
-                get(KIND+p),get(ACTION+p),get(AGE+p),get(PX+p)/16,get(PY+p)/16,
+        fprintf(stderr, "id=%d act=%d age=%d charge=%d pos=(%d,%d) vel=(%d,%d) ground=%d damage=%d guard=%d\n",
+                get(KIND+p),get(ACTION+p),get(AGE+p),get(CHARGE+p),get(PX+p)/16,get(PY+p)/16,
                 get(VX+p),get(VY+p),get(GROUND+p),get(DAMAGE+p),get(GUARD+p));
     exit(2);
 }
@@ -119,8 +119,6 @@ static void controls(int p) {
             CHECK(get(GROUND+p)==2 && get(PY+p)==128*16);
         }
     }
-    setup("quick",p,176,176); start(Y,1);
-    setup("heavy",p,176,176); start(A,2);
     setup("special",p,176,176); start(X,3);
     setup("Down held before Y",p,176,176);
     for (int n=0; n<4; n++) tick(DOWN,0);
@@ -136,6 +134,125 @@ static void controls(int p) {
     tick(DOWN|A,0); run(5,0,0);
     CHECK(get(ACTION+p)==SLAM);
 }
+/* The tile word survives OAM clearing. Its Y byte determines visibility. */
+static bool effect_visible(int p) { return ram[EFFECT_Y+2*p]!=0xe0; }
+static const int heavy[]={14,14,13,14,12,15,14,14,16,13};
+static int normal_hit(int p, int key) {
+    static const int quick[]={7,6,6,7,5,7,6,6,8,6};
+    int t=p^2, first=key==Y ? 3 : 9, force=0;
+    setup(key==Y ? "ordinary Y" : "tap A",p,176,176);
+    int damage=(key==Y ? quick : heavy)[get(KIND+p)];
+    start(key,key==Y ? 1 : 2);
+    for (int n=0; n<42 && get(ACTION+p); n++) {
+        CHECK(!effect_visible(p));
+        if (get(AGE+p)<first) CHECK(!get(DAMAGE+t));
+        else {
+            CHECK(get(DAMAGE+t)==damage);
+            if (!force) {
+                CHECK(get(AGE+p)==first && effect_visible(t));
+                force=abs(get(VX+t));
+            }
+        }
+        tick(0,0);
+    }
+    CHECK(force && !get(ACTION+p) && get(DAMAGE+t)==damage);
+    return force;
+}
+static void check_feedback(int p, int ticks, bool charging) {
+    int meter=HUD+3*64+(p ? 38 : 2);
+    for (int i=0; i<4; i++) {
+        int slot=SPARKS+8*p+4*i;
+        CHECK((ram[slot+1]!=0xe0)==charging);
+        if (charging) CHECK((get(slot+2)&0x1fc)==0x190);
+    }
+    if (!ticks) {
+        CHECK(!get(meter));
+        return;
+    }
+    CHECK((ram[meter]&0x7f)=='A');
+    int filled=ticks==60 ? 8 : ticks/8;
+    for (int i=0; i<8; i++)
+        CHECK((ram[meter+4+2*i]&0x7f)==(i<filled ? '#' : '.'));
+}
+static void wind_up(int p, int extra) {
+    start(A,2);
+    for (int n=1; n<=8+extra; n++) {
+        tick(A,0);
+        CHECK(get(ACTION+p)==2 && get(AGE+p)==(n<8 ? n : 8));
+        CHECK(get(CHARGE+p)==(n<8 ? 0 : n-8) && !effect_visible(p));
+        CHECK(!get(DAMAGE+(p^2)) && !get(FREEZE));
+        check_feedback(p,get(CHARGE+p),n>8);
+        check_feedback(p^2,0,false);
+    }
+}
+static void check_range(int p) {
+    /* Pip and Bolt have 31 and 32 pixels of base heavy reach. Leave another
+       8.5 pixels between fighters, just beyond the full uncharged lunge. */
+    int t=p^2, gap=(p ? -1 : 1)*((p ? 32 : 31)*16+136);
+    for (int type=1; type<=2; type++) {
+        setup("missed ordinary attack",p,176,176);
+        put(PX+t,get(PX+p)+gap);
+        start(type==1 ? Y : A,type);
+        for (int n=0; n<32; n++) {
+            tick(0,0);
+            CHECK(!effect_visible(p) && !get(DAMAGE+t));
+        }
+    }
+    setup("charged reach",p,176,176);
+    put(PX+t,get(PX+p)+gap);
+    wind_up(p,60);
+    tick(0,0);
+    CHECK(get(DAMAGE+t)==heavy[get(KIND+p)]+10);
+}
+static void check_repeat(int p) {
+    setup("second tap during windup",p,176,176);
+    start(A,2);
+    run(3,0,0);
+    for (int n=4; n<=9; n++) tick(A,0);
+    CHECK(get(AGE+p)==9 && !get(CHARGE+p) && !effect_visible(p));
+    CHECK(get(DAMAGE+(p^2))==heavy[get(KIND+p)]);
+}
+static void charge(int p) {
+    int t=p^2;
+    if (get(KIND)==0) check_range(p);
+    normal_hit(p,Y);
+    int force=normal_hit(p,A);
+    check_repeat(p);
+    static const int durations[]={30,60,7,8,59};
+    /* Check every fighter at half and full power, then both sides of the
+       damage thresholds with one representative pairing on each port. */
+    for (int i=0; i<(get(KIND)==0 ? 5 : 2); i++) {
+        int ticks=durations[i], full=ticks==60, bonus=full ? 10 : ticks/8;
+        setup(full ? "auto-release" : "manual release",p,176,176);
+        wind_up(p,ticks);
+        tick(full ? A : 0,0);
+        CHECK(get(AGE+p)==9 && get(FREEZE) && get(STUN+t));
+        check_feedback(p,ticks,false);
+        int amount=heavy[get(KIND+p)]+bonus;
+        CHECK(get(DAMAGE+t)==amount && abs(get(VX+t))==force+bonus+ticks/2);
+        CHECK(effect_visible(p)==(bonus>0));
+        if (bonus) CHECK((get(EFFECT_TILE+2*p)&0x1ff)==0x140);
+        /* Leaving the button down after auto-release must not start a new attack. */
+        for (int n=0; n<38; n++) {
+            tick(full ? A : 0,0);
+            if (!get(ACTION+p) || get(AGE+p)>=14) CHECK(!effect_visible(p));
+        }
+        CHECK(!get(ACTION+p) && get(DAMAGE+t)==amount);
+        check_feedback(p,0,false);
+    }
+    setup("interrupt a charge",p,176,176);
+    wind_up(p,20);
+    tick(A,Y);
+    for (int n=0; n<6 && !get(STUN+p); n++) tick(A,0);
+    CHECK(get(DAMAGE+p)>0 && get(STUN+p)>0 && !get(ACTION+p) && !get(CHARGE+p));
+    check_feedback(p,0,false);
+    run(24,0,0);
+    CHECK(!get(DAMAGE+t) && !get(ACTION+p));
+    setup("parry a charge",p,176,176);
+    wind_up(p,30);
+    tick(0,R);
+    CHECK(get(FREEZE) && get(GUARD+t) && !get(DAMAGE+t) && get(ENERGY+t)==59);
+}
 static void attack(int p, int move, bool back, bool airborne) {
     static const int damage[]={8,12,11,13}, startup[]={4,10,6,4};
     static const int tile[]={0x188,0x18c,0x1c0,0x1c4};
@@ -150,13 +267,14 @@ static void attack(int p, int move, bool back, bool airborne) {
     if (move==SKY_BREAK) CHECK(get(GROUND+p)==1 && get(JUMPS+p)==2);
     for (int n=0; n<32 && !get(DAMAGE+t); n++) {
         CHECK(get(POSE+p)>=0 && get(POSE+p)<8);
-        tick(0,0);
+        tick(keys,0);
     }
     int amount=get(DAMAGE+t);
+    CHECK(!get(CHARGE+p));
     CHECK(amount==damage[move-SWEEP] && get(STUN+t)>0 && get(FREEZE)>0);
     if (move==METEOR) CHECK(get(AGE+p)>=startup[move-SWEEP] && get(AGE+p)<22);
     else CHECK(get(AGE+p)==startup[move-SWEEP]);
-    CHECK((get(EFFECT_TILE+2*p)&0x1ff)==tile[move-SWEEP]);
+    CHECK(effect_visible(p) && (get(EFFECT_TILE+2*p)&0x1ff)==tile[move-SWEEP]);
     CHECK(!get(DAMAGE+p));
     CHECK(airborne ? get(VY+t)>0 : get(VY+t)<0);
     if (move==SLAM) CHECK((p ? -1 : 1)*get(VX+t)>0);
@@ -204,6 +322,7 @@ static void test(void) {
         memcpy(fresh,ram+KIND,sizeof fresh);
         for (int p=0; p<=2; p+=2) {
             controls(p);
+            charge(p);
             attack(p,SWEEP,false,false);
             attack(p,SLAM,false,false);
             attack(p,SLAM,true,false);
@@ -216,7 +335,7 @@ static void test(void) {
         CHECK(get(STATE)==0);
         tap(START);
     }
-    fprintf(stderr,"Directional combat passed for all 10 fighters on both pads (%d frames).\n",frame);
+    fprintf(stderr,"Normal, charged and directional attacks passed for all 10 fighters on both pads (%d frames).\n",frame);
 }
 int main(int argc, char **argv) {
     if (argc!=2) { fprintf(stderr,"Usage: %s MayhemMadness.smc\n",argv[0]); return 1; }
@@ -236,7 +355,7 @@ int main(int argc, char **argv) {
     struct game game={argv[1],info.path ? NULL : rom,info.path ? 0 : (size_t)size,NULL};
     if (!retro_load_game(&game)) { fprintf(stderr,"ROM rejected\n"); return 1; }
     ram=retro_get_memory_data(2);
-    if (!ram || retro_get_memory_size(2)<0x208) { fprintf(stderr,"Missing WRAM\n"); return 1; }
+    if (!ram || retro_get_memory_size(2)<HUD+4*64) { fprintf(stderr,"Missing WRAM\n"); return 1; }
     test();
     retro_unload_game(); retro_deinit(); free(rom); return 0;
 }
