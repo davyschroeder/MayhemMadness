@@ -1,5 +1,9 @@
 # Mayhem Madness. Overdracht aan Claude.
 
+## 22 december 2026. Acht Steam-afbeeldingen.
+
+[Het overzicht](art/steam/README.md) bevat de oorspronkelijke PNG’s met hun afmetingen. [Store](art/steam/Store/) bevat Main, Header, Small en Vertical. [Library](art/steam/Library/) bevat Capsule, Header, Hero en Logo. De twee headers zijn allebei 920 × 430 en hebben elk een eigen compositie. Houd de Hero zonder tekst en plaats het transparante logo als losse laag linksonder. Alle acht bestanden komen byte voor byte overeen met de geleverde ZIP. Ze staan los van de SNES-build. Er is niets op Steam gepubliceerd.
+
 ## 22 december 2026. Invict-intro en nieuwe titelmuziek.
 
 Bij het opstarten verschijnt het originele pixelwapen van Invict Game Studio. De vleugels komen samen, het zwaard valt op de slag van de jingle in het schild en een lichtstreep loopt over de letters. De animatie duurt 225 beelden, ongeveer 3,75 seconden op NTSC. Speler één kan de intro overslaan met Start, A of B. Eerst loslaten en opnieuw drukken om op het titelscherm verder te gaan. Terugkeren uit een gevecht of de trofee start de intro niet opnieuw.

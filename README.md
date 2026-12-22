@@ -117,6 +117,6 @@ The [balance harness](BALANCE.md) builds a separate accelerated test ROM. The re
 
 ## Artwork.
 
-[Cover](art/cover.png) · [Transparent logo](art/logo.png) · [Title screen](art/title.png) · [80 fighter poses](art/fighters.png).
+[Cover](art/cover.png) · [Transparent logo](art/logo.png) · [Title screen](art/title.png) · [80 fighter poses](art/fighters.png) · [Steam Store and Library artwork](art/steam/).
 
 This original homebrew uses AI-assisted artwork, custom graphics conversion tools, 65C816 game code and a dedicated SPC700 soundtrack.
