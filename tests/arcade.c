@@ -1,5 +1,7 @@
 /* Snes9x release smoke test. Read WRAM for assertions and steering only.
- * Sends normal pad inputs to play all nine rounds on Easy. Use fighter 1.
+ * The default run waits for the full studio intro, then plays nine rounds on
+ * Easy with normal pad inputs. Use fighter 1. Optional --skip-start, --skip-a
+ * and --skip-b run only the corresponding held-button boot test.
  * Run from the repository root with a writable build directory. */
 #include <stdint.h>
 #include <stdio.h>
@@ -37,6 +39,7 @@ extern size_t retro_get_memory_size(unsigned);
 static uint16_t buttons[4];
 static unsigned long clockcounter=0;
 static int16_t input(unsigned p,unsigned d,unsigned i,unsigned k){
+   (void)i;
    if (p>=4 || d!=1) return 0;
    if(k==256) return buttons[p];
    if(k>=16) return 0;
@@ -85,7 +88,16 @@ static void video(const void *src,unsigned width,unsigned height,size_t pitch){
   }
 }
 int main(int argc, char **argv){
-  if (argc!=3){fprintf(stderr,"Usage: %s rom.sfc fighter-id\n",argv[0]);return 1;}
+  const char *skip=NULL;
+  if (argc==4) {
+    if (!strcmp(argv[3],"--skip-start")) skip="S";
+    if (!strcmp(argv[3],"--skip-a")) skip="A";
+    if (!strcmp(argv[3],"--skip-b")) skip="B";
+  }
+  if (argc!=3 && !skip){
+    fprintf(stderr,"Usage: %s rom.smc fighter-id [--skip-start|--skip-a|--skip-b]\n",argv[0]);
+    return 1;
+  }
   FILE *fp=fopen(argv[1],"rb");if(!fp){perror(argv[1]);return 1;}
   fseek(fp,0,SEEK_END);long size=ftell(fp);rewind(fp);
   if(size<32768 || size>16777216) return 1;
@@ -102,12 +114,62 @@ int main(int argc, char **argv){
   if(!retro_load_game(&game)){fprintf(stderr,"ROM rejected\n");return 2;}
 
 uint8_t *ram=retro_get_memory_data(2);
-#define R(n) ((unsigned)ram[(n)] | ((unsigned)ram[(n)+1]<<8))
+if(!ram || retro_get_memory_size(2)<0x200){fprintf(stderr,"Missing WRAM\n");return 2;}
+#define R(n) ((int)ram[(n)] | ((int)ram[(n)+1]<<8))
 #define FRAME(key,n) do {buttons[0]=parse(key);for(int tt=0;tt<n;tt++) {retro_run(); clockcounter++;}}while(0)
 #define KEY(k) do{ FRAME(k,3);FRAME("-",8);}while(0)
-#define TEST(p) if(!(p)){fprintf(stderr,"FAILED %s line %d, state=%d mode=%d level=%d round=%d delay=%d actor=%d,%d\n",#p,__LINE__,R(0),R(4),R(8),R(10),R(0x34),R(0x100),R(0x102));capture("build/fail");return 2;}
-FRAME("-",150);TEST(R(0)==0);
-KEY("S");KEY("X");KEY("X");TEST(R(8)==0);KEY("S");
+#define TEST(p) do { if(!(p)){fprintf(stderr,"FAILED %s line %d, frame=%lu bank=%d ticks=%d state=%d mode=%d level=%d round=%d delay=%d actor=%d,%d\n",#p,__LINE__,clockcounter,R(0x26),R(2),R(0),R(4),R(8),R(10),R(0x34),R(0x100),R(0x102));capture("build/fail");return 2;} }while(0)
+// Wait for the studio scene independently of SPC upload time. Both studio
+// and title have game state zero, so state alone cannot establish progress.
+enum { TICKS=0x02, BG_BANK=0x26, STUDIO=12, TITLE=1 };
+for(int i=0;i<240 && R(BG_BANK)!=STUDIO;i++){FRAME("-",1);}
+TEST(R(BG_BANK)==STUDIO && R(TICKS)==0);
+unsigned long start=clockcounter;
+if(skip){
+  FRAME("-",16);
+  TEST(R(BG_BANK)==STUDIO);
+  for(int i=0;i<24 && R(BG_BANK)==STUDIO;i++){FRAME(skip,1);}
+  TEST(R(BG_BANK)==TITLE);
+  unsigned long skipped=clockcounter-start;
+  // The press belongs to the splash. Holding through the title fade must
+  // never select a mode or dismiss the title until a fresh press arrives.
+  FRAME(skip,45);
+  TEST(R(0)==0 && R(BG_BANK)==TITLE && R(TICKS)>0);
+  FRAME("-",6);
+  TEST(R(0)==0 && R(BG_BANK)==TITLE);
+  KEY("S");
+  TEST(R(0)==1);
+  fprintf(stderr,"%s passed after %lu intro frames, held input consumed\n",argv[3],skipped);
+  retro_unload_game();retro_deinit();free(rom);return 0;
+}
+
+// Check the actual video stream for a visible, changing logo. A blank
+// timed wait or a static splash alone should fail even if WRAM looks right.
+uint32_t prev_frame=0;
+unsigned changes=0,visible=0;
+while(R(BG_BANK)==STUDIO && clockcounter-start<250){
+  TEST(R(TICKS)==0);
+  uint32_t hash=2166136261u;
+  unsigned lit=0;
+  for(size_t p=0;p<3u*w*h;p++){
+    hash=(hash^rgb[p])*16777619u;
+    if(rgb[p]>64) lit++;
+  }
+  if(lit>256) visible++;
+  if(hash!=prev_frame) changes++;
+  prev_frame=hash;
+  if(clockcounter-start==125) capture("build/studio");
+  FRAME("-",1);
+}
+unsigned long duration=clockcounter-start;
+fprintf(stderr,"Studio intro: %lu frames, %u visible, %u frame changes\n",duration,visible,changes);
+TEST(duration>=223 && duration<=228);
+TEST(visible>=60 && changes>=12);
+TEST(R(BG_BANK)==TITLE);
+FRAME("-",30);
+TEST(R(0)==0 && R(BG_BANK)==TITLE && R(TICKS)>0);
+KEY("S");TEST(R(0)==1);
+KEY("X");KEY("X");TEST(R(8)==0);KEY("S");
 int player=atoi(argv[2]); TEST(player>=0 && player<10);
 for(int i=0;i<player;i++)KEY("r");
 TEST(R(0x100)==player);

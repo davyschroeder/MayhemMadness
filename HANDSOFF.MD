@@ -1,5 +1,16 @@
 # Mayhem Madness. Overdracht aan Claude.
 
+## 22 december 2026. Invict-intro en nieuwe titelmuziek.
+
+Bij het opstarten verschijnt het originele pixelwapen van Invict Game Studio. De vleugels komen samen, het zwaard valt op de slag van de jingle in het schild en een lichtstreep loopt over de letters. De animatie duurt 225 beelden, ongeveer 3,75 seconden op NTSC. Speler één kan de intro overslaan met Start, A of B. Eerst loslaten en opnieuw drukken om op het titelscherm verder te gaan. Terugkeren uit een gevecht of de trofee start de intro niet opnieuw.
+
+**Beeld.** [src/studio.asm](src/studio.asm) draait één keer na `audio_init` en vóór `title_enter`. [tools/studio.cjs](tools/studio.cjs) leest het originele [Invict-logo](art/invict.png) op zijn oorspronkelijke pixelraster. Alleen het wapen en de twee regels van de studionaam zijn in beeld. De animatie gebruikt losse sprites, een masker voor de tekst en een bewegende reflectie op het [bergmeer](art/invict-lake.png). Bij extra deeltjes de limiet van 34 sprite-tegels per beeldlijn blijven controleren. Bij overslaan moet `prevpad` bewaard blijven. De intro leent $36–$3B tot het titelscherm en zet de videoregisters na afloop terug.
+
+**Audio.** Commando 19 start de eenmalige jingle. Het zwaard landt op frame 48, ongeveer 800 ms na de eerste noot. Commando 1 neemt het daarna over met *Riot Engine*, het nieuwe titel- en menunummer in G mineur met een riff in groepen van 3+3+2, een trager aanvoelend middenstuk en een reprise een octaaf hoger. Het nummer telt 24 maten op circa 170 BPM en herhaalt na 33,75 seconden. De arenanummers, commando 18 en de gevechtseffecten zijn behouden.
+
+**Controle.** Beide ROM’s doorliepen de intro, de drie manieren om over te slaan en alle negen arcadegevechten in Snes9x 1.63. De drie extra testopties staan in de README. Bij de stilstaande eindpositie kwamen alle 7.274 gekleurde logopixels overeen met de bron na omzetting naar SNES-kleuren. De opnamen van de vier arena’s waren voor beide formaten gelijk bij dezelfde invoer. De [GIF](preview/invict.gif) is een opname voor de README. De ROM speelt de animatie zelf af.
+
+
 ## 22 december 2026. Muziek die versnelt tijdens de ontknoping.
 
 Davy vroeg om spannendere muziek. De vier arena’s hebben nu elk 32 maten met een eigen openingsriff, een rustiger middenstuk en een opbouw naar de finale. De muziek versnelt één keer per duel zodra een van beide spelers nog één leven heeft of de klok op 30 seconden komt. Het nummer speelt op dezelfde plek verder. Bij een revanche of herstart begint de muziek weer op normaal tempo. Training houdt het gewone tempo. De spelregels, vechters en aanvalstiming zijn ongewijzigd.
@@ -11,7 +22,7 @@ Davy vroeg om spannendere muziek. De vier arena’s hebben nu elk 32 maten met e
 | Ember Core | Redline | 4/4 | 10 → 9 |
 | Moon Grove | Night Hunt | 6/8 | 12 → 11 |
 
-**Audio aanpassen.** In [src/main.asm](src/main.asm) zet `init_round` het veld `rush` op $2E terug op nul. Tijdens een duel stuurt `raise_tempo` commando 18 naar de SPC700. In [tools/sound.cjs](tools/sound.cjs) duurt een timertik ongeveer 8 ms. Het commando verkort de tijd per zestiende met één tik. De elf effecten op stemmen 6 en 7 behouden hun eigen interval van 16 ms. De melodie en begeleiding hebben een stereo-echo van 144 ms. Reserveer daarvoor $8000 tot en met $C7FF in het audiogeheugen. De BRR-samples worden in de broncode gesynthetiseerd. De huidige `assets/audio.bin` is 19.723 bytes groot. Controleer bij uitbreiding ook `endcode` in `build/game.lbl`. De grens in ROM-bank 0 is $FFC0.
+**Audio aanpassen.** In [src/main.asm](src/main.asm) zet `init_round` het veld `rush` op $2E terug op nul. Tijdens een duel stuurt `raise_tempo` commando 18 naar de SPC700. In [tools/sound.cjs](tools/sound.cjs) duurt een timertik ongeveer 8 ms. Het commando verkort de tijd per zestiende met één tik. De elf effecten op stemmen 6 en 7 behouden hun eigen interval van 16 ms. De melodie en begeleiding hebben een stereo-echo van 144 ms. Reserveer daarvoor $8000 tot en met $C7FF in het audiogeheugen. De BRR-samples worden in de broncode gesynthetiseerd. Met de studio-intro en het nieuwe titelnummer is `assets/audio.bin` 20.398 bytes groot. Controleer bij uitbreiding ook `endcode` in `build/game.lbl`. De grens in ROM-bank 0 is $FFC0.
 
 **Bouwen en uitbrengen.** `make` maakt nu automatisch [MayhemMadness.sfc](MayhemMadness.sfc) en [MayhemMadness.smc](MayhemMadness.smc). De SMC bevat een copierheader van 512 bytes gevolgd door de volledige SFC. Bij een wijziging in ROM-grootte, mapper of SRAM moet je ook de header in [tools/rom.cjs](tools/rom.cjs) nalopen. Werk na een audiowijziging de broncode, `assets/audio.bin`, beide ROM’s en de SHA-256-waarden in de README samen bij.
 
@@ -48,6 +59,7 @@ De ROM bevat een arcadereeks met negen rivalen en een trofee, VS CPU, lokale due
 | [src/ram.asm](src/ram.asm) | Gedeelde RAM-indeling. Waarden zijn 16 bits. X is 0 voor speler één en 2 voor speler twee. Posities en snelheden gebruiken 16 eenheden per pixel. |
 | [src/flow.asm](src/flow.asm) | Menubesturing, beide controllers, rondes, pauze, revanche en trofee. |
 | [src/paint.asm](src/paint.asm) en [src/obj.asm](src/obj.asm) | Tekst, interface, animatiekeuze, treffers, projectielen, richtingaanwijzers en deeltjes. |
+| [src/studio.asm](src/studio.asm) en [tools/studio.cjs](tools/studio.cjs) | Invict-intro, spritebeweging, vensters, glans en water. |
 | [src/video.asm](src/video.asm) | Mode 1, DMA naar VRAM, CGRAM en OAM, vervaging en HDMA voor bewegende achtergrondstroken. |
 | [src/combat.asm](src/combat.asm) | Beweging, platformen, botsingen, treffers, speciale aanvallen en alle balanswaarden onderaan. |
 | [src/cpu.asm](src/cpu.asm) | Reactietijd, aanvalskeuze, verdediging en herstel aan de rand. De CPU vult dezelfde invoervelden als een controller. |
@@ -62,7 +74,7 @@ De volgorde van de rijen in [art/fighters.png](art/fighters.png) is Pip, Bolt, R
 
 BG1 gebruikt de achtergrond op 256 × 224 pixels. BG3 verzorgt de interface met vier eigen paletten. De twee vechters gebruiken elk 4 KiB aan tegels. In VRAM zijn de woordadressen voor BG1, BG1-kaart, BG3-kaart, tekst en objecten respectievelijk $0000, $3800, $3C00, $4000 en $6000.
 
-De hoofdvloer loopt van x=28 tot en met x=227 met y=176. De bovenste platforms zijn 56 pixels breed. Houd de tekeningen, de platformtabellen in combat.asm en bewegende stroken in graphics.cjs op elkaar afgestemd. De achtergrondbanken zijn 1 voor de titel, 2 en 3 voor de menu’s, 4 tot en met 7 voor de arena’s en 10 voor de trofee. Banken 8 en 9 bevatten sprites, paletten en tekst. Bank 11 bevat de scrolltabellen.
+De hoofdvloer loopt van x=28 tot en met x=227 met y=176. De bovenste platforms zijn 56 pixels breed. Houd de tekeningen, de platformtabellen in combat.asm en bewegende stroken in graphics.cjs op elkaar afgestemd. De achtergrondbanken zijn 1 voor de titel, 2 en 3 voor de menu’s, 4 tot en met 7 voor de arena’s en 10 voor de trofee. Banken 8 en 9 bevatten sprites, paletten en tekst. Bank 11 bevat de scrolltabellen. De studio-intro gebruikt bank 12 voor het landschap, bank 13 voor de letters, sprites en HDMA-tabellen en banken 14 en 15 voor de animatiegegevens van 256 bytes per beeld. De ROM gebruikt nu alle zestien banken. In bank 0 staat `endcode` op $F976, met 1.610 bytes tot de header.
 
 ## Teststatus en aandachtspunten.
 

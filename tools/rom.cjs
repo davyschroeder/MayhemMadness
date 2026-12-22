@@ -6,7 +6,7 @@ const name=test?'test':'game';
 fs.mkdirSync('build',{recursive:true});
 cp.execFileSync(process.env.TASS||'64tass',['--m65816','-a','-B','-C','-b','-D','TEST='+(test?1:0),'-l','build/'+name+'.lbl','-o','build/code.bin','src/main.asm'],{stdio:'inherit'});
 const data=Buffer.alloc(512*1024,255);
-for(let i=0;i<=(test?0:11);i++){
+for(let i=0;i<=(test?0:15);i++){
  const b=fs.readFileSync(i===0?'build/code.bin':'build/bg'+i+'.bin');
  assert.equal(b.length,32768); b.copy(data,i*32768);
 }

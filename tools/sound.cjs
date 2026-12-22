@@ -59,7 +59,7 @@ emit(0x28,0x7f,0x5d);                       // mask strobe and transfer to X
 emit(0x68,18); branch(0xd0,'selectCue');
 copy(period,normalPeriod); emit(0x8b,period); jump('clock');
 mark('selectCue');
-branch(0xb0,'clock');
+emit(0x68,20); branch(0xb0,'clock');
 emit(0x68,15); branch(0xb0,'playMusic');
 emit(0x68,4); branch(0xb0,'playfx');
 mark('playMusic');
@@ -114,10 +114,12 @@ mark('exprDone'); emit(0x6f);
 const patches = {
   // Lead, ADSR, bass, harmony, kick, snare, cymbal and three pitch MSBs.
   default: [22,0xbf,0x76,23,11,16,17,18,4,5,8],
+  menu:    [28,0xaf,0x53,23,24,16,17,18,4,5,8],
   battle:  [22,0xaf,0x77,23,24,16,17,18,4,5,8],
   frost:   [25,0xcf,0x95,12,11,16,17,18,4,5,8],
   ember:   [26,0xbf,0x76,23,24,16,21,18,4,5,8],
-  grove:   [27,0xaf,0x77,12, 8,16,17,18,4,5,8]
+  grove:   [27,0xaf,0x77,12, 8,16,17,18,4,5,8],
+  invict:  [22,0xbf,0x8f,24,25,16,17,18,4,5,8]
 };
 mark('patch');
 [0x04,0x05,0x06,0x14,0x24,0x34,0x44,0x54,0x33,0x43,0x53].forEach((reg,i)=>{
@@ -187,13 +189,14 @@ mark('settings');
 mark('endSettings');
 while(pc()%256) emit(0);
 mark('directory');
-for(let i=0;i<28;i++)emit(...address('sample'+i),...address('sample'+i));
+for(let i=0;i<29;i++)emit(...address('sample'+i),...address('sample'+i));
 const pitches = Array.from({length:97},(_,i)=>Math.min(16383,Math.round(4096*440/1000*2**((i+23-69)/12))));
 mark('pitchLow'); emit(...pitches.map(p=>p&255));
 mark('pitchHigh'); emit(...pitches.map(p=>p>>8));
 mark('drumPitchTable'); emit(5,7,5,4);
-mark('tempos'); emit(0,13,12,11,...Array(11).fill(0),13,10,12);
-const cues = ['mute','menu','battle','victory','cursor','accept','jump','punch','heavy','special','hit','launch','shield','beep','fight','frost','ember','grove'];
+mark('tempos'); emit(0,11,12,11,...Array(11).fill(0),13,10,12,0,10);
+// Command 18 adjusts the current tempo before cue lookup. Its unused slot aliases mute.
+const cues = ['mute','menu','battle','victory','cursor','accept','jump','punch','heavy','special','hit','launch','shield','beep','fight','frost','ember','grove','mute','invict'];
 patches.default.forEach((v,i)=>{
   mark('patch'+i);
   emit(...cues.map(c=>(patches[c]||patches.default)[i]));
@@ -218,10 +221,6 @@ const hits={'.':0,k:8,K:40,h:32,s:16,S:48,x:44,C:36,H:17,t:18,T:19};
 const parseBeat=s=>[...s.replaceAll(' ','')].map(c=>hits[c]);
 const grooves={
   // Bass, accompaniment, drums. Each pair alternates with the bar.
-  menu:[
-    ['R..O ..F. R.R. O..F','.F.O .H.F .T.O .F.T','K.hh S.h. K.kh S.h.'],
-    ['R.R. .FO. R..O ..FF','.T.F .OH. .F.T .O.F','K.h. S.kh K.h. S.hk']
-  ],
   battle:[
     ['R.RR .FO. R..R O.F.','R..R ..F. O.R. ..F.','K.hk S.K. K.hK S.h.'],
     ['R..O R.RF .O.R R.FO','R..O ..R. .F.R ..O.','K.hK S.h. kKh. S.Kh']
@@ -249,7 +248,7 @@ const nightFills=['Htt','ssHtT.','htT','sHHttT'];
 function score(name,lines){
   mark(name);
   const six=name==='grove', width=six?12:16;
-  const bars=name==='menu'?16:name==='victory'?2:32;
+  const bars=name==='victory'?2:32;
   if(lines.length!==bars) throw Error('Bar count '+name);
   lines.forEach(([harmony,melody],bar)=>{
     const [base,third,fifth]=chord[harmony], root=note(base);
@@ -257,7 +256,7 @@ function score(name,lines){
     const part=(s,offset)=>[...s.replaceAll(' ','')].map(n=>n==='.'?0:root+offset+interval[n]);
     const lead=melody.trim().split(/\s+/).map(note);
     for(const n of lead) if(n) leadNotes.add(n);
-    let groove=(grooves[name]||grooves.menu)[bar%2];
+    let groove=grooves[name]?.[bar%2];
     // Pull back to half-time, then bring back the full kit in four-bar stages.
     if(bar>=16 && bar<20) groove=six?nightBreak:lowBreak;
     if(bar>=20 && bar<24) groove=six?nightRun:buildUp;
@@ -282,26 +281,86 @@ function score(name,lines){
   emit(name==='victory'?0xfe:0xff);
 }
 
-// Opening bell. E minor.
-score('menu',[
-  ['Em',  'B4 . . G4 . . E5 . . . D5 . B4 . G4 .'],
-  ['C',   'C5 . . . G4 . . E4 G4 . . . . . A4 .'],
-  ['G',   'B4 . . G4 . . D5 . . . B4 . G4 . A4 .'],
-  ['D',   'A4 . . . f4 . D4 . . . . . D4 E4 f4 .'],
-  ['Em',  'G4 . B4 . . . E5 . . . D5 B4 . . G4 .'],
-  ['C',   'C5 . . E5 . . G5 . . . E5 . . D5 C5 .'],
-  ['Am',  'E5 . . C5 . . A4 . C5 . . A4 . . E4 .'],
-  ['B',   'f4 . . . B4 . . . d5 . . . B4 . A4 .'],
+// Title. Riot Engine in G minor, 24 bars at 170 BPM. The studio G becomes a
+// low G5 power chord. The opening 3+3+2 call returns an octave up at the end.
+mark('menu');
+{
+  const parse=s=>s.trim().split(/\s+/);
+  const titleHits={...hits,X:hits.x|hits.T,b:hits.k|hits.s,B:hits.K|hits.s};
+  let bars=0;
+  // The riff is shared by the picked bass and the guitar a register above.
+  // A dash mutes the guitar on a passing bass note. A plus raises the guitar.
+  function bar(lead,riff,kit){
+    const top=parse(lead).map(note), bottom=parse(riff);
+    const drums=[...kit.replaceAll(' ','')].map(c=>titleHits[c]);
+    if([top,bottom,drums].some(row=>row.length!==16))throw Error('Title meter at bar '+(bars+1));
+    for(let i=0;i<16;i++){
+      const token=bottom[i], root=note(token.slice(0,2));
+      const guitar=(!root||token.endsWith('-'))?0:root+(token.endsWith('+')?24:12);
+      if(top[i])leadNotes.add(top[i]);
+      emit(top[i],root,guitar,drums[i]);
+    }
+    bars++;
+  }
 
-  ['C',   'G4 . . C5 . . E5 . . . . D5 E5 . G5 .'],
-  ['D',   'f5 . . . A4 . . D5 . . . . A4 . B4 .'],
-  ['Em',  'G4 . . B4 . . E5 . G5 . . f5 . . D5 .'],
-  ['Em',  'E5 . . . . . B4 . . . . . E4 G4 A4 B4'],
-  ['C',   'C5 . . G4 . E4 . G4 . . C5 . . . E5 .'],
-  ['G',   'D5 . . . B4 . . G4 . . . . G4 . B4 .'],
-  ['Am',  'C5 . . E5 . . A5 . . . G5 . . E5 C5 .'],
-  ['B',   'B4 . . f4 . . B4 . d5 . . . f5 . d5 .'],
-]);
+  // Hard downbeats and muted answers. G, F, Eb, D.
+  const motor='G1 . G1 G1   . G1 G1 .   G1+ . G1 G1   . F2 . D2';
+  const pistons='X.kk S.K. K.kk S.kh';
+  const call='G4 . . G4   . . a4 .   D5 . . C5   . a4 . G4';
+  bar(call,motor,pistons);
+  bar('F4 . . F4   . . A4 .   C5 . . A4   . . . .',
+      'F1 . F1 F1   . F1 F1 .   F1+ . F1 .   F1 C2- F1 F1','K.kk S.Kh K.k. S.kk');
+  bar('G4 . . G4   . . a4 .   d5 . . D5   . a4 . G4',
+      'd2 . d2 d2   . d2 d2 .   d2 . d2 d2   . a1 . C2','x.kk S.K. K.kk S.kh');
+  bar('A4 . . .   f4 . D4 .   A4 . C5 .   . . . .',
+      'D2 . D2 .   D2 . D2 D2   D2+ . C2 .   D2 . . .','K.kh S.kk K.h. sHtT');
+
+  bar(call,motor,pistons);
+  bar('F4 . . F4   . . A4 .   C5 . D5 .   F5 . . .',
+      'F1 . F1 F1   . F1 F1 .   F1+ . C2 .   F2 . F1 F1','K.kk S.Kh K.h. B.kk');
+  bar('d5 . D5 C5   . G4 . .   d5 . . D5   C5 . a4 .',
+      'C2 . C2 C2   . G1- C2 .   d2 . d2 d2   . C2 . a1','x.kk S.K. x.kk S.kh');
+  bar('A4 . . f4   . A4 . D5   . . . .   . . . .',
+      'D2 . . D2   . A1 . D2+   . . . .   . . . .','K.hK Sh.x ssHH ttTT');
+
+  // Wider sustained chorus, climbing into a descending tom fill.
+  bar('G5 . . .   . F5 . d5   . . D5 .   a4 . . .',
+      'd2 . . a1-   d2 . d2 .   d2+ . . a1-   d2 . a1 .','x.h. S.kk K.h. S.kh');
+  bar('F5 . . .   . D5 . a4   . . C5 .   D5 . . .',
+      'a1 . . F2-   a1 . a1 .   a1+ . . F2-   a1 F2- a1 .','K.hk S.h. x.hk S.k.');
+  bar('C5 . . F5   . . A5 .   . . G5 F5   . C5 . .',
+      'F1 . F1 F1   . C2- F1 .   F1+ . F1 .   F1 . F2 F2','x.kk S.K. K.hk S.kk');
+  bar('D5 . . .   a4 . . G4   . . . .   . . . .',
+      'G1 . G1 .   G1 . . G1+   . G1- . G1-   . . . .','K.kh S.hx .k.k HttT');
+
+  // Half-time breakdown. A low G pedal against Ab, then a staggered build.
+  bar('G4 . . .   . . . .   . . . .   G4 . . .',
+      'G1 . . .   . G1 G1 .   . . . .   G1 . G1 .','X... .kk. S.h. K.k.');
+  bar('g4 . . .   . . G4 .   . . . .   . . . .',
+      'g1 . . .   . . G1 .   . . G1 G1   . . F1 .','x... ..K. S.kk ..K.');
+  bar('C4 . . .   d4 . . .   G4 . . .   a4 . . .',
+      'C2 . C2 .   . C2 . C2   d2 . d2 .   . d2 . d2','K.k. hk.k S.k. hk.k');
+  bar('D5 . . C5   . A4 . f4   D4 . . .   . . . .',
+      'D2 . D2 D2   . D2 . D2   D2 . . .   . . . .','K.kk sKsk B.HH ttT.');
+
+  // Full kit reprise. The upper guitar answers the lead before the turnaround.
+  bar(call,motor,pistons);
+  bar('F4 . . F4   . . A4 .   C5 . . D5   . F5 . .',
+      'F1 . F1 F1   . F1 F1 .   F1+ . F1 F1   . F1+ . C2','K.kk S.K. x.kk S.Kh');
+  bar('G5 . . d5   . . C5 .   G4 . C5 .   d5 . . .',
+      'C2 . C2 C2   . C2 C2 .   C2+ . C2 .   C2 . C2 C2','x.kk S.K. K.kh S.kk');
+  bar('F5 . . d5   . D5 . C5   D5 . . .   . . . .',
+      'd2 . d2 .   d2 . d2 d2   D2 . . A1-   D2 . . .','K.kh S.kk x..k sHtT');
+  bar('G5 . . G5   . . a5 .   D5 . . C5   . a4 . G4',motor,pistons);
+  bar('G5 . . F5   . . d5 .   D5 . . C5   . a4 . G4',
+      'd2 . d2 d2   . d2 d2 .   d2+ . d2 d2   . d2 . a1','x.kk S.K. K.kk S.Kh');
+  bar('A4 . C5 .   F5 . . A5   . G5 . F5   C5 . D5 .',
+      'F1 . F1 .   F1 . F1 F1   F1+ . F1 F1   . F1+ F1 F1','K.kh S.kk x.kk S.Kk');
+  bar('D5 . . A4   . D5 . f5   . . . .   . . . .',
+      'D2 . . D2   . A1 . D2+   D2 . . .   . . . .','K.hK S.kh BssH ttT.');
+  if(bars!==24)throw Error('Riot Engine needs 24 bars');
+  emit(0xff);
+}
 
 // Sky Dock. Full Throttle, D minor.
 score('battle',[
@@ -465,6 +524,23 @@ score('victory',[
   ['G',   'B4 . . D5 . . G5 . . . . . . . . .'],
 ]);
 
+// Invict Game Studio. The glass pickup leaves a breath before the logo hits
+// at step 10 (800 ms). A brass call resolves to G under the last cascade.
+// The one-shot marker stops the score. Envelopes and echo ring out independently.
+mark('invict');
+{
+  const notes=s=>s.split(' ').map(note);
+  const brass=notes('. . . . . . . . . . G4 . . D5 . . E5 . . D5 . . G5 . . . . .');
+  const bass=notes('. . . . . . . . . . G2 . . D3 . . C3 . . D3 . . G2 . . . . .');
+  const glass=notes('D5 G5 B5 D6 . A5 D6 G6 . . B5 . . A5 . . G5 . . f5 . . B4 D5 G5 B5 D6 G6');
+  for(let i=0;i<glass.length;i++){
+    if(brass[i]) leadNotes.add(brass[i]);
+    const accent=({10:hits.x|hits.T,13:hits.H,16:hits.t,19:hits.T,22:hits.x})[i]||0;
+    emit(brass[i],bass[i],glass[i],accent);
+  }
+  emit(0xfe);
+}
+
 // Only allocate waves for pitches used by the lead. Depth = +/- 11 cents.
 mark('waveLow'); emit(...pitches.map((p,n)=>leadNotes.has(n)?'<wave'+n:0));
 mark('waveHigh'); emit(...pitches.map((p,n)=>leadNotes.has(n)?'>wave'+n:0));
@@ -591,6 +667,9 @@ sample(25,2,i=>.68*sin(i)+.18*sin(i,2)-.16*sin(i,3)+.14*sin(i,5)+.08*sin(i,8));
 sample(26,2,i=>.73*Math.tanh(2.2*sin(i)+.66*sin(i,3)-.32*sin(i,4)+.44*sin(i,7)));
 sample(27,2,i=>.74*sin(i)+.27*sin(i,2)+.20*sin(i,3)-.105*sin(i,5));
 
+// Title lead. A saturated pulse with a brighter pick edge over the power chords.
+sample(28,2,i=>.78*Math.tanh(2.42*sin(i)+.9*sin(i,2)+.55*sin(i,4)+.43*sin(i,5)+.22*sin(i,7)));
+
 for(const [offset,key] of refs){
   const name=key.slice(1),value=labels.get(name);
   if(value===undefined)throw Error('Label missing '+key);
@@ -598,6 +677,6 @@ for(const [offset,key] of refs){
   if(key[0]==='~' && (delta< -128 || delta>127))throw Error('Short branch overflow '+name);
   data[offset]=({'<':value,'>':value>>8,'~':delta,'#':labels.get('endSettings')-value})[key[0]]&255;
 }
-if(data.length>21800)throw Error('Audio budget exceeded');
+if(data.length>21400)throw Error('Audio budget exceeded');
 fs.writeFileSync(path.resolve(__dirname,'../assets/audio.bin'),Buffer.from(data));
 console.log('SPC700 image: '+data.length+' bytes');

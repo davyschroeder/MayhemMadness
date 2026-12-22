@@ -6,6 +6,7 @@ all: rom
 graphics:
 	node tools/pack-fighters.cjs
 	node tools/graphics.cjs
+	node tools/studio.cjs
 
 sound:
 	node tools/sound.cjs

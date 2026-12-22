@@ -68,6 +68,7 @@ audio_play:
 .else
     jsr video_init
     jsr audio_init
+    jsr studio_intro
     jsr title_enter
 loop:
     jsr vsync
@@ -203,6 +204,7 @@ scorewin:
 .if !TEST
 .include "audio.asm"
 .include "video.asm"
+.include "studio.asm"
 .include "flow.asm"
 .include "paint.asm"
 .include "obj.asm"

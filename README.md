@@ -8,7 +8,7 @@ Knock your rival off a floating shipyard, an icy summit, a furnace or a moonlit 
 
 ## Quick start.
 
-Open [MayhemMadness.smc](MayhemMadness.smc) or [MayhemMadness.sfc](MayhemMadness.sfc) in a SNES emulator. Press **Start**, then use the D-pad to scroll through the modes. Press **X** to cycle Easy, Normal and Expert in modes with an active CPU. Press **Y** for the guide. Confirm with **A**. Select goes back.
+Open [MayhemMadness.smc](MayhemMadness.smc) or [MayhemMadness.sfc](MayhemMadness.sfc) in a SNES emulator. Press **Start**, **A** or **B** on controller one to skip the Invict Game Studio intro. At the title screen, press **Start**, then use the D-pad to scroll through the modes. Press **X** to cycle Easy, Normal and Expert in modes with an active CPU. Press **Y** for the guide. Confirm with **A**. Select goes back.
 
 | Mode | How to play |
 | --- | --- |
@@ -63,6 +63,12 @@ Captured in Snes9x. The four arenas have different platform layouts, animated ba
 | **Ember Core** | **Moon Grove** |
 | ![Toro and Cinder](preview/ember-core.png) | ![Vex and Lux](preview/moon-grove.png) |
 
+## Invict Game Studio.
+
+![The Invict shield assembles above a moonlit lake](preview/invict.gif)
+
+The winged shield and sword come together on the first big hit of the studio jingle. The title screen follows with **Riot Engine**, a 24-bar rock theme in G minor at about 170 BPM. Listen for the opening riff to come back an octave higher after the breakdown.
+
 ## Battle music.
 
 The score speeds up when either fighter is down to one life or the timer reaches 30 seconds. The music keeps its place in the song. A rematch restores the original tempo. Training stays at the normal tempo.
@@ -92,15 +98,20 @@ The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1
 
 | File | SHA-256 |
 | --- | --- |
-| MayhemMadness.sfc | `2559c17c3f4dfc987b67b33361183c9f93037b74b96c53fc951816870e6e6780` |
-| MayhemMadness.smc | `63ac879eb5138b398e08b8ccf3e016f4807f7b4ac625baa4ac97aa2589114013` |
+| MayhemMadness.sfc | `71492d2207b9ddc73fb626882bbc30b1b9af8ec8e2377cc2b97a2ff05e36afdd` |
+| MayhemMadness.smc | `15d89ecf3f96a7ada10a50ac880112ddd190ae169459ed8707507c569526d1e2` |
 
 To replay the Arcade Tour smoke test with a local Snes9x libretro core, run the following after building. Fighter ID 1 selects Bolt. The test reads the game state for steering and sends regular controller input.
 
 ```sh
 cc -std=c99 -O2 tests/arcade.c /absolute/path/snes9x_libretro.so -o build/arcade
 build/arcade MayhemMadness.sfc 1
+build/arcade MayhemMadness.smc 1 --skip-start
+build/arcade MayhemMadness.smc 1 --skip-a
+build/arcade MayhemMadness.smc 1 --skip-b
 ```
+
+The default run checks the animated intro and the full tour. Each skip test holds the button into the title screen and checks that a fresh press is needed to continue.
 
 The [balance harness](BALANCE.md) builds a separate accelerated test ROM. The release has been tested with Snes9x 1.63. Physical hardware and PAL timing remain unverified.
 
