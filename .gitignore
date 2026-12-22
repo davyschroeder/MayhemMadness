@@ -1,0 +1,5 @@
+/build/
+*.srm
+*.sav
+*.state*
+.DS_Store

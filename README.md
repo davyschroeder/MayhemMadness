@@ -1,3 +1,92 @@
 # Mayhem Madness.
 
-Mayhem Madness is an original multiplayer platform brawler for the Super Nintendo. This homebrew project starts with a sunset over a floating shipyard and four fighters about to collide on a steel gantry.
+![Mayhem Madness. Pip and Bolt collide in the shipyard as Roxy and Kiko dive into the fight.](art/cover.png)
+
+**[Download the SNES ROM](https://github.com/davyschroeder/MayhemMadness/raw/refs/heads/main/MayhemMadness.sfc)** · [Combat guide](COMBAT.md) · [Balance results](BALANCE.md) · [Claude handoff](HANDSOFF.MD)
+
+Knock your rival off a floating shipyard, an icy summit, a furnace or a moonlit forest platform. Every hit adds damage. As the percentage rises, opponents fly farther. Fight through nine rivals in Arcade Tour or plug in a second controller for a local duel.
+
+## Quick start.
+
+Open [MayhemMadness.sfc](MayhemMadness.sfc) in a SNES emulator. Press **Start**, then use the D-pad to scroll through the modes. Press **X** to cycle Easy, Normal and Expert in modes with an active CPU. Press **Y** for the guide. Confirm with **A**. Select goes back.
+
+| Mode | How to play |
+| --- | --- |
+| Arcade Tour | Pick a fighter and beat the other nine. Retry a loss or draw. After the last win, press Start to collect the trophy. |
+| VS CPU | Pick your fighter, your opponent and the arena. |
+| 2P Versus | Both players pick and lock in on their own controllers. Player one chooses the stage. Mirror matches give player two a second costume. |
+| Training | Practise against a stationary rival with unlimited lives and no clock. Select resets the fight. |
+| CPU Showdown | Choose both CPUs and the arena, then watch the matchup. |
+
+On the roster, press A to lock in. X unlocks a local selection. When picking the CPU opponent, Select returns to your own fighter. On the arena screen, X rolls a random stage. A starts the match.
+
+![Fighter select](preview/roster.png) ![Stage select](preview/arenas.png)
+
+## Make the last life count.
+
+Duels last up to 120 seconds. You have three lives. Stars show your remaining lives, the four blue segments track guard energy, and a star beside X means your special is ready. Ties on lives go to the fighter with less damage.
+
+| Button | Action |
+| --- | --- |
+| Left / right | Run and steer in the air. Let go on the ground to face your opponent. |
+| B or up | Jump, then tap again for an air jump. |
+| Down | Drop through a ledge or accelerate a fall. |
+| Y / A | Quick strike / heavy attack. |
+| X | Use a special. |
+| L or R | Guard on the ground. Time it just before impact for a parry. |
+| Start | Pause or resume on pad one. X restarts while paused. Select quits. |
+
+## Ten fighting styles.
+
+| Fighter | Signature move | Tactic |
+| --- | --- | --- |
+| Pip | Fire uppercut | Get under a jumping rival and launch them upward. |
+| Bolt | Volt fist | Intercept a rush with a long piston punch. |
+| Roxy | Spin kick | Cross a gap quickly with a rolling attack. |
+| Kiko | Sky leap | Catch a rival on a higher platform. |
+| Vex | Blink | Slip through a guard position and slash from behind. |
+| Toro | Bull rush | Start a charge with enough runway to stop before the edge. |
+| Inky | Reel in | Hook a rival from a distance and follow with a close attack. |
+| Lux | Ice orb | Use the extra stun to line up a second hit. |
+| Cinder | Quake | Launch nearby fighters on either side. |
+| Moss | Sun arrow | Cover a horizontal approach with a fast projectile. |
+
+See the [fighter tables and timing windows](COMBAT.md) and [3,600 CPU matches](BALANCE.md) for the numbers behind the moves.
+
+## From the cartridge.
+
+Captured in Snes9x. The four arenas have different platform layouts, animated backgrounds and original music.
+
+| Sky Dock | Frost Peak |
+| --- | --- |
+| ![Pip and Bolt](preview/sky-dock.png) | ![Roxy and Kiko](preview/frost-peak.png) |
+| **Ember Core** | **Moon Grove** |
+| ![Toro and Cinder](preview/ember-core.png) | ![Vex and Lux](preview/moon-grove.png) |
+
+## Build and verify.
+
+The included ROM is a headerless 512 KiB NTSC LoROM for a standard SNES. It uses no expansion chip or battery save. Arcade progress lasts until you quit or power off.
+
+The build uses Make, 64tass, Node.js 18+ and ImageMagick 7 with the magick command. No npm dependencies are needed. From the repository root, run the following.
+
+```sh
+make
+sha256sum MayhemMadness.sfc
+```
+
+The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1-43. Different resampling versions can affect the packed artwork. The reference SHA-256 is `b5d5f85af8b8c0fe445a60397b66050744f82bcf003f3ee06bbf538d6e46aed8`.
+
+To replay the Arcade Tour smoke test with a local Snes9x libretro core, run the following after building. Fighter ID 1 selects Bolt. The test reads the game state for steering and sends regular controller input.
+
+```sh
+cc -std=c99 -O2 tests/arcade.c /absolute/path/snes9x_libretro.so -o build/arcade
+build/arcade MayhemMadness.sfc 1
+```
+
+The [balance harness](BALANCE.md) builds a separate accelerated test ROM. The release has been tested with Snes9x 1.63. Physical hardware and PAL timing remain unverified.
+
+## Artwork.
+
+[Cover](art/cover.png) · [Transparent logo](art/logo.png) · [Title screen](art/title.png) · [80 fighter poses](art/fighters.png).
+
+This original homebrew uses AI-assisted artwork, custom graphics conversion tools, 65C816 game code and a dedicated SPC700 soundtrack.
