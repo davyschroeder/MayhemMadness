@@ -99,6 +99,7 @@ vin:
     rts
 
 init_round:
+    stz rush
     jsr combat_init
     jsr cpu_init
     lda #120
@@ -143,7 +144,7 @@ human:
 timetick:
     lda mode
     cmp #3
-    beq keepfight
+    beq round_done
     dec subsecond
     bne keepfight
     lda #60
@@ -151,6 +152,24 @@ timetick:
     dec clock
     beq endround
 keepfight:
+.if !TEST
+    lda rush
+    bne round_done
+    lda clock
+    cmp #31
+    bcc raise_tempo
+    lda stock
+    cmp #1
+    beq raise_tempo
+    lda stock+2
+    cmp #1
+    bne round_done
+raise_tempo:
+    inc rush
+    lda #18
+    jsr audio_play
+.endif
+round_done:
     rts
 endround:
     lda stock

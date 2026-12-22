@@ -18,3 +18,14 @@ assert.equal(checksum(data),sum);
 assert.equal(data.readUInt16LE(0x7ffc),0x8000);
 fs.writeFileSync(file,data);
 console.log(file, data.length, 'bytes, LoROM checksum',sum.toString(16));
+if(!test){
+ // 512 KiB LoROM, no SRAM. The SFC payload is identical in both formats.
+ assert.equal(data.length,524288);
+ const header=Buffer.alloc(512);
+ header.writeUInt16LE(data.length/8192,0);
+ header[2]=0x0c;
+ header.set([0xaa,0xbb,0x04],8);
+ const smc=Buffer.concat([header,data]);
+ fs.writeFileSync('MayhemMadness.smc',smc);
+ console.log('MayhemMadness.smc',smc.length,'bytes, including 512-byte copier header');
+}

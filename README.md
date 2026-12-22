@@ -2,13 +2,13 @@
 
 ![Mayhem Madness. Pip and Bolt collide in the shipyard as Roxy and Kiko dive into the fight.](art/cover.png)
 
-**[Download the SNES ROM](https://github.com/davyschroeder/MayhemMadness/raw/refs/heads/main/MayhemMadness.sfc)** · [Combat guide](COMBAT.md) · [Balance results](BALANCE.md) · [Claude handoff](HANDSOFF.MD)
+**[Download SMC](https://github.com/davyschroeder/MayhemMadness/raw/refs/heads/main/MayhemMadness.smc)** · **[Download SFC](https://github.com/davyschroeder/MayhemMadness/raw/refs/heads/main/MayhemMadness.sfc)** · [Combat guide](COMBAT.md) · [Balance results](BALANCE.md) · [Claude handoff](HANDSOFF.MD)
 
 Knock your rival off a floating shipyard, an icy summit, a furnace or a moonlit forest platform. Every hit adds damage. As the percentage rises, opponents fly farther. Fight through nine rivals in Arcade Tour or plug in a second controller for a local duel.
 
 ## Quick start.
 
-Open [MayhemMadness.sfc](MayhemMadness.sfc) in a SNES emulator. Press **Start**, then use the D-pad to scroll through the modes. Press **X** to cycle Easy, Normal and Expert in modes with an active CPU. Press **Y** for the guide. Confirm with **A**. Select goes back.
+Open [MayhemMadness.smc](MayhemMadness.smc) or [MayhemMadness.sfc](MayhemMadness.sfc) in a SNES emulator. Press **Start**, then use the D-pad to scroll through the modes. Press **X** to cycle Easy, Normal and Expert in modes with an active CPU. Press **Y** for the guide. Confirm with **A**. Select goes back.
 
 | Mode | How to play |
 | --- | --- |
@@ -63,18 +63,37 @@ Captured in Snes9x. The four arenas have different platform layouts, animated ba
 | **Ember Core** | **Moon Grove** |
 | ![Toro and Cinder](preview/ember-core.png) | ![Vex and Lux](preview/moon-grove.png) |
 
+## Battle music.
+
+The score speeds up when either fighter is down to one life or the timer reaches 30 seconds. The music keeps its place in the song. A rematch restores the original tempo. Training stays at the normal tempo.
+
+| Arena | Track | Sound |
+| --- | --- | --- |
+| Sky Dock | Full Throttle | Bright brass calls over syncopated guitar chords. |
+| Frost Peak | Avalanche | Chiming lead and a rolling octave bass line. |
+| Ember Core | Redline | Distorted riffs, double kicks and a metallic snare. |
+| Moon Grove | Night Hunt | A reed melody over a galloping 6/8 rhythm. |
+
+The SPC700 plays six music voices and reserves two for combat effects. The [score and instruments](tools/sound.cjs) are generated from source, including the drum samples.
+
 ## Build and verify.
 
-The included ROM is a headerless 512 KiB NTSC LoROM for a standard SNES. It uses no expansion chip or battery save. Arcade progress lasts until you quit or power off.
+Both downloads contain the same 512 KiB NTSC LoROM for a standard SNES. The SFC is headerless. The SMC adds a 512-byte copier header. It uses no expansion chip or battery save. Arcade progress lasts until you quit or power off.
 
 The build uses Make, 64tass, Node.js 18+ and ImageMagick 7 with the magick command. No npm dependencies are needed. From the repository root, run the following.
 
 ```sh
 make
-sha256sum MayhemMadness.sfc
+cmp -i 512:0 MayhemMadness.smc MayhemMadness.sfc
+sha256sum MayhemMadness.sfc MayhemMadness.smc
 ```
 
-The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1-43. Different resampling versions can affect the packed artwork. The reference SHA-256 is `b5d5f85af8b8c0fe445a60397b66050744f82bcf003f3ee06bbf538d6e46aed8`.
+The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1-43. Different resampling versions can affect the packed artwork. Reference checksums for both downloads are listed below.
+
+| File | SHA-256 |
+| --- | --- |
+| MayhemMadness.sfc | `2559c17c3f4dfc987b67b33361183c9f93037b74b96c53fc951816870e6e6780` |
+| MayhemMadness.smc | `63ac879eb5138b398e08b8ccf3e016f4807f7b4ac625baa4ac97aa2589114013` |
 
 To replay the Arcade Tour smoke test with a local Snes9x libretro core, run the following after building. Fighter ID 1 selects Bolt. The test reads the game state for steering and sends regular controller input.
 

@@ -117,7 +117,7 @@ int seen=0,matches=0;
 for(int ii=0;ii<9;ii++){
   int losses=0;
   retry:
-  TEST(R(0)==4);
+  TEST(R(0)==4);TEST(R(0x2e)==0);
   FRAME("-",130);
   TEST(R(0)==5);TEST(R(10)==ii);TEST(R(6)==(ii%4)); TEST(R(0x100)==player&&R(0x102)==(player+1+ii)%10);
   TEST(R(0x11a)==3);
@@ -125,6 +125,8 @@ for(int ii=0;ii<9;ii++){
   fprintf(stderr,"Round %d: vs. %d stage %d\n",ii+1,R(0x102),R(6));
   int hold=0,parry=0;
   for(int tt=0;tt<15000&&R(0)==5;tt++){
+     // Every live frame should agree with the in-game tempo change.
+     TEST(R(0x2e)==(R(0x118)==1 || R(0x11a)==1 || R(0x0e)<=30));
      int x=SX(0x104)/16,y=SX(0x108)/16,tx=SX(0x106)/16,ty=SX(0x10a)/16;
      int dx=tx-x,dist=abs(dx),dy=y-ty,vy=SX(0x110),vx=SX(0x10c),dir=dx>=0?128:64;
      int e_act=R(0x132),action=R(0x130),etime=R(0x136),age=R(0x134),cd=R(0x140),jump=R(0x124),ground=R(0x120),enemy_stun=R(0x12a);

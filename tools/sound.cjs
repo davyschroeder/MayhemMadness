@@ -27,30 +27,44 @@ const read = ptr => emit(0xf7,ptr,0xfc);   // MOV A,[ptr]+Y then INC Y
 const ptrPlusY = ptr => { emit(0xdd,0x60,0x84,ptr); save(ptr); branch(0x90,'nocarry'+ptr); emit(0xab,ptr+1); mark('nocarry'+ptr); };
 
 const song=2, start=4, effect=6, ticks=8, period=9, last=10, fxTicks=11, kon=12;
+const beat=13, backbeat=14, normalPeriod=15, echoWait=16;
+const delay=17, phase=18, wave=19;
+const leadNotes=new Set();
 emit(0x20,0xcd,0xef,0xbd);                 // CLRP, MOV X,#$ef, MOV SP,X
 dsp(0x6c,0x60);                            // mute, disable echo writes
 for (const reg of [0x2c,0x3c,0x2d,0x3d,0x4d,0x5c,0x6d,0x7d]) dsp(reg,0);
 dsp(0x5d,'>directory');
-dsp(0x0c,104); dsp(0x1c,104);
+dsp(0x0c,118); dsp(0x1c,118);
+// A 144 ms stereo echo on lead and accompaniment only. First overwrite the
+// entire $8000..$c7ff delay line with feedback and return levels at zero.
+dsp(0x0d,0); dsp(0x6d,0x80); dsp(0x7d,9); dsp(0x4d,5);
+[88,31,8,0,0,0,0,0].forEach((value,i)=>dsp(0x0f+16*i,value));
 emit(0xcd,0x00);
 mark('setup');                              // table of DSP register/value pairs
 emit(0xf5,...address('settings')); save(0xf2); emit(0x3d);
 emit(0xf5,...address('settings')); save(0xf3); emit(0x3d,0xc8,'#settings'); branch(0xd0,'setup');
 for (const d of [ticks,fxTicks,last,kon]) set(d,0);
-dsp(0x6c,0x20);
+set(normalPeriod,12); set(echoWait,21); set(delay,0);
+dsp(0x6c,0);
 set(0xfa,64); set(0xf1,0x31);              // one timer tick every 8 ms, clear input latches
 set(0xf4,0);
 
 mark('poll');
-load(0xf4); emit(0x64,last); branch(0xf0,'clock');
+load(0xf4); emit(0x64,last); branch(0xd0,'command');
+jump('clock');
+mark('command');
 save(last); save(0xf4);                    // acknowledge the command, including bit 7
 emit(0x28,0x7f,0x5d);                       // mask strobe and transfer to X
-emit(0x68,18); branch(0xb0,'clock');
+// Change speed on the next step, preserving the phrase and the 16 ms SFX clock.
+emit(0x68,18); branch(0xd0,'selectCue');
+copy(period,normalPeriod); emit(0x8b,period); jump('clock');
+mark('selectCue');
+branch(0xb0,'clock');
 emit(0x68,15); branch(0xb0,'playMusic');
 emit(0x68,4); branch(0xb0,'playfx');
 mark('playMusic');
 call('patch');
-emit(0xf5,...address('tempos')); save(period);
+emit(0xf5,...address('tempos')); save(period); save(normalPeriod);
 emit(0xf5,...address('ptrLow')); save(song); save(start);
 emit(0xf5,...address('ptrHigh')); save(song+1); save(start+1);
 set(ticks,1); branch(0x2f,'clock');
@@ -65,6 +79,7 @@ read(effect); save(kon);                    // first strike
 call('fxPitch');
 mark('clock');
 load(0xfd); branch(0xf0,'flush');
+call('expression');
 load(ticks); branch(0xf0,'doFx');
 emit(0x8b,ticks); branch(0xd0,'doFx');
 call('step');
@@ -77,17 +92,37 @@ load(kon); branch(0xf0,'idle');
 dspA(0x4c); set(kon,0);
 mark('idle'); jump('poll');
 
+// A small vibrato develops on held lead notes after the first 120 ms.
+// Read the pitch word from a 24-tick sine wave, about 5.2 Hz.
+mark('expression');
+load(echoWait); branch(0xf0,'vibrato');
+emit(0x8b,echoWait); branch(0xd0,'vibrato');
+dsp(0x0d,31); dsp(0x2c,13); dsp(0x3c,28);
+mark('vibrato');
+load(delay); branch(0xf0,'exprDone');
+emit(0x68,1); branch(0xf0,'modulate');
+emit(0x8b,delay); emit(0x6f);
+mark('modulate');
+emit(0xeb,phase); read(wave); dspA(0x02); read(wave); dspA(0x03);
+emit(0xad,48); branch(0xd0,'savePhase');
+emit(0x8d,0);
+mark('savePhase'); emit(0xcb,phase);
+mark('exprDone'); emit(0x6f);
+
 // Changing the score also changes lead, envelope, bass, counterpoint and percussion.
 // Effects always use their own two voices, including during a music transition.
 const patches = {
-  default: [ 0,0xae,0x75, 1, 2,  3,  4,  5, 4, 5, 8],
-  frost:   [ 8,0xbf,0x74, 1,11,  3,  4, 13, 4, 6, 8],
-  ember:   [ 9,0x9f,0x55,12, 0, 14,  4,  5, 5, 4, 7],
-  grove:   [10,0x9d,0x93, 1,11,  3, 15,  5, 5, 5, 6]
+  // Lead, ADSR, bass, harmony, kick, snare, cymbal and three pitch MSBs.
+  default: [22,0xbf,0x76,23,11,16,17,18,4,5,8],
+  battle:  [22,0xaf,0x77,23,24,16,17,18,4,5,8],
+  frost:   [25,0xcf,0x95,12,11,16,17,18,4,5,8],
+  ember:   [26,0xbf,0x76,23,24,16,21,18,4,5,8],
+  grove:   [27,0xaf,0x77,12, 8,16,17,18,4,5,8]
 };
 mark('patch');
 [0x04,0x05,0x06,0x14,0x24,0x34,0x44,0x54,0x33,0x43,0x53].forEach((reg,i)=>{
   emit(0xf5,...address('patch'+i)); dspA(reg);
+  if(reg===0x44) save(backbeat);
 });
 emit(0x6f);
 
@@ -113,10 +148,27 @@ for (let v=0;v<3;v++) {
   emit(0x18,1<<v,kon);                     // OR dp,#bit for key-on
   mark('skip'+v);
 }
-read(song); emit(0x04,kon); save(kon);
+// Bits 3..5 trigger drums. Bits 0..1 choose the snare or two tom
+// tunings. Bit 2 opens the cymbal. Avoid disturbing ringing hits on rests.
+read(song); save(beat);
+emit(0x28,16); branch(0xf0,'cymbal');
+load(beat); emit(0x28,3,0x5d); branch(0xf0,'snare');
+dsp(0x44,20); branch(0x2f,'drumPitch');
+mark('snare'); load(backbeat); dspA(0x44);
+mark('drumPitch'); emit(0xf5,...address('drumPitchTable')); dspA(0x43);
+mark('cymbal'); load(beat); emit(0x28,32); branch(0xf0,'trigger');
+load(beat); emit(0x28,4); branch(0xf0,'closed');
+dsp(0x54,19); branch(0x2f,'trigger');
+mark('closed'); dsp(0x54,18);
+mark('trigger'); load(beat); emit(0x28,0x38,0x04,kon); save(kon);
 ptrPlusY(song); emit(0x6f);
 for(const v of [0,1,2,6]){
   mark('pitch'+v);
+  if(v===0){
+    emit(0xf5,...address('waveLow')); save(wave);
+    emit(0xf5,...address('waveHigh')); save(wave+1);
+    set(phase,0); set(delay,15);
+  }
   emit(0xf5,...address('pitchLow')); dspA(v*16+2);
   emit(0xf5,...address('pitchHigh')); dspA(v*16+3);
   emit(0x6f);
@@ -126,20 +178,21 @@ for(const v of [0,1,2,6]){
 // Lead, bass, chime, kick, snare, hi-hat, pitch-bending effects, impact accent.
 mark('settings');
 [
-  [36,31,0,0xae,0x75,0], [34,34,1,0x9f,0x54,0], [19,26,2,0xdf,0x37,0],
-  [52,52,3,0x8f,0xe0,1024], [35,38,4,0x8f,0xe0,1320], [18,13,5,0x8f,0xe0,2048],
-  [44,44,6,0x9f,0x57,0], [47,48,3,0x8f,0xe0,1200]
+  [27,20,22,0xbf,0x76,0], [25,25,23,0xcf,0x55,0], [12,20,11,0xdf,0x37,0],
+  [32,32,16,0x8f,0xe0,1049], [25,28,17,0x8f,0xe0,1311], [13,10,18,0x8f,0xe0,2097],
+  [36,36,6,0x9f,0x57,0], [33,34,3,0x8f,0xe0,1200]
 ].forEach(([l,r,src,ad,sr,p],v)=>{
   [l,r,p&255,p>>8,src,ad,sr].forEach((value,i)=>emit(v*16+i,value));
 });
 mark('endSettings');
 while(pc()%256) emit(0);
 mark('directory');
-for(let i=0;i<16;i++)emit(...address('sample'+i),...address('sample'+i));
+for(let i=0;i<28;i++)emit(...address('sample'+i),...address('sample'+i));
 const pitches = Array.from({length:97},(_,i)=>Math.min(16383,Math.round(4096*440/1000*2**((i+23-69)/12))));
 mark('pitchLow'); emit(...pitches.map(p=>p&255));
 mark('pitchHigh'); emit(...pitches.map(p=>p>>8));
-mark('tempos'); emit(0,16,13,12,...Array(11).fill(0),15,11,14);
+mark('drumPitchTable'); emit(5,7,5,4);
+mark('tempos'); emit(0,13,12,11,...Array(11).fill(0),13,10,12);
 const cues = ['mute','menu','battle','victory','cursor','accept','jump','punch','heavy','special','hit','launch','shield','beep','fight','frost','ember','grove'];
 patches.default.forEach((v,i)=>{
   mark('patch'+i);
@@ -159,159 +212,274 @@ function note(n){
 const chord = { Em:['E2',3,7], C:['C2',4,7], G:['G2',4,7], D:['D2',4,7], B:['B1',4,7],
   Am:['A1',3,7], F:['F2',4,7], Dm:['D2',3,7], A:['A1',4,7], Bb:['a1',4,7],
   Bm:['B1',3,7], Fsm:['f2',3,7], Fs:['f2',4,7], E:['E2',4,7], Gm:['G2',3,7] };
-const kick=8,snare=16,hat=32;
-function bar(harmony,line,style,fill=false){
-  const [base,third,fifth]=chord[harmony], root=note(base);
-  const melody=line.split(' ').map(note);
-  if(melody.length!==16)throw Error('Bad pattern '+line);
-  const bass=style===1?[0,-1,-1,12,-1,-1,7,-1,0,-1,12,-1,-1,7,-1,12]:
-    [0,-1,0,12,-1,7,0,-1,0,-1,12,0,-1,7,0,-1];
-  const upper=[0,third,fifth,12,fifth,third,12,fifth];
-  for(let i=0;i<16;i++){
-    const arp= (style===1 ? (i%2===1 || i===14) : (i%4!==0)) ? root+24+upper[i%8]:0;
-    const drums=(i%2===0 || (fill && i>11) ? hat:0) |
-      ((style===1?[0,6,8,11]:[0,3,6,8,10,14]).includes(i)?kick:0) |
-      (i===4 || i===12 || (fill && i>=13)?snare:0);
-    emit(melody[i],bass[i]<0?0:root+bass[i],arp,drums);
+// The fourth byte of each step packs percussion triggers and kit choices.
+// x = kick + crash, C = crash, H/t/T = high/middle/low tom, S = snare + hat.
+const hits={'.':0,k:8,K:40,h:32,s:16,S:48,x:44,C:36,H:17,t:18,T:19};
+const parseBeat=s=>[...s.replaceAll(' ','')].map(c=>hits[c]);
+const grooves={
+  // Bass, accompaniment, drums. Each pair alternates with the bar.
+  menu:[
+    ['R..O ..F. R.R. O..F','.F.O .H.F .T.O .F.T','K.hh S.h. K.kh S.h.'],
+    ['R.R. .FO. R..O ..FF','.T.F .OH. .F.T .O.F','K.h. S.kh K.h. S.hk']
+  ],
+  battle:[
+    ['R.RR .FO. R..R O.F.','R..R ..F. O.R. ..F.','K.hk S.K. K.hK S.h.'],
+    ['R..O R.RF .O.R R.FO','R..O ..R. .F.R ..O.','K.hK S.h. kKh. S.Kh']
+  ],
+  frost:[
+    ['R.O. R..F O.R. .FO.','.TF.O.F. .TH.O.F.','K.hh S.hK K.hh S.kh'],
+    ['R..O .R.F O..R ..FO','.FO.H.O. .FT.F.O.','K.h. S.Kh h.kh S.K.']
+  ],
+  ember:[
+    ['R.RR R.RR O.RF R.FF','R.RR ..R. O.RR ..F.','K.kk S.hk K.kk S.hh'],
+    ['R.RR O.R. R..F RR.O','R.RR ..F. R..R .O.F','K.kk S.K. K.hk Sk.h']
+  ],
+  grove:[
+    ['R.. FR. O.R F.T','.TF .OF .TH .FO','K.h k.h S.h khh'],
+    ['R.F OR. R.. .FO','.FT .OH .FO .TF','Khk h.h S.h .Kh']
+  ]
+};
+const lowBreak=['R... ..O. R..F ....','R... T... F... .OT.','K... h.k. S... h.k.'];
+const buildUp=['R.R. O..F R.RO R.FO','R..F .T.O .H.F .O.P','K.h. S.kh K.hk S.hh'];
+const finale=['R.RO .FR. R.RO .FRF','O..F .T.F O.F. .THF','K.hk S.Kh K.hk S.Kh'];
+const nightBreak=['R.. ... F.. .TO','R.. .TF O.. .FT','K.. t.. S.. .hT'];
+const nightRun=['R.R ORF R.R OFO','O.T .FO H.O .TF','Khk hkh Shk hkh'];
+const fills=['sHtt','s.ss HHtT','H.tT','ssHHTT.k'];
+const nightFills=['Htt','ssHtT.','htT','sHHttT'];
+function score(name,lines){
+  mark(name);
+  const six=name==='grove', width=six?12:16;
+  const bars=name==='menu'?16:name==='victory'?2:32;
+  if(lines.length!==bars) throw Error('Bar count '+name);
+  lines.forEach(([harmony,melody],bar)=>{
+    const [base,third,fifth]=chord[harmony], root=note(base);
+    const interval={R:0,T:third,F:fifth,O:12,H:12+third,P:12+fifth};
+    const part=(s,offset)=>[...s.replaceAll(' ','')].map(n=>n==='.'?0:root+offset+interval[n]);
+    const lead=melody.trim().split(/\s+/).map(note);
+    for(const n of lead) if(n) leadNotes.add(n);
+    let groove=(grooves[name]||grooves.menu)[bar%2];
+    // Pull back to half-time, then bring back the full kit in four-bar stages.
+    if(bar>=16 && bar<20) groove=six?nightBreak:lowBreak;
+    if(bar>=20 && bar<24) groove=six?nightRun:buildUp;
+    if(bar>=24 && bar%2===0) groove=six?nightRun:finale;
+    if(name==='victory') groove=bar===0?
+      ['R.R. F.O. R..O ..F.','R.T. F.O. ..H. F.T.','x.H. t.T. K.h. ssHt']:
+      ['R... ..O. .... ....','T... ..H. .... ....','K... ..x. .... ....'];
+    const [bass,counter,beat]=groove;
+    const low=part(bass,0), high=part(counter,['battle','ember'].includes(name)?12:24);
+    const drums=parseBeat(beat);
+    if([lead,low,high,drums].some(row=>row.length!==width||row.some(n=>!Number.isInteger(n))))
+      throw Error('Bad pattern '+name+' bar '+(bar+1));
+    if(bar%4===0) drums[0]=hits.x;
+    if(bar%4===3){
+      const fill=parseBeat((six?nightFills:fills)[(bar>>2)%4]);
+      drums.splice(width-fill.length,fill.length,...fill);
+    }
+    // Let the last fill speak before the main riff returns.
+    if(bar===31) for(let i=width-3;i<width;i++) low[i]=high[i]=0;
+    for(let i=0;i<width;i++) emit(lead[i],low[i],high[i],drums[i]);
+  });
+  emit(name==='victory'?0xfe:0xff);
+}
+
+// Opening bell. E minor.
+score('menu',[
+  ['Em',  'B4 . . G4 . . E5 . . . D5 . B4 . G4 .'],
+  ['C',   'C5 . . . G4 . . E4 G4 . . . . . A4 .'],
+  ['G',   'B4 . . G4 . . D5 . . . B4 . G4 . A4 .'],
+  ['D',   'A4 . . . f4 . D4 . . . . . D4 E4 f4 .'],
+  ['Em',  'G4 . B4 . . . E5 . . . D5 B4 . . G4 .'],
+  ['C',   'C5 . . E5 . . G5 . . . E5 . . D5 C5 .'],
+  ['Am',  'E5 . . C5 . . A4 . C5 . . A4 . . E4 .'],
+  ['B',   'f4 . . . B4 . . . d5 . . . B4 . A4 .'],
+
+  ['C',   'G4 . . C5 . . E5 . . . . D5 E5 . G5 .'],
+  ['D',   'f5 . . . A4 . . D5 . . . . A4 . B4 .'],
+  ['Em',  'G4 . . B4 . . E5 . G5 . . f5 . . D5 .'],
+  ['Em',  'E5 . . . . . B4 . . . . . E4 G4 A4 B4'],
+  ['C',   'C5 . . G4 . E4 . G4 . . C5 . . . E5 .'],
+  ['G',   'D5 . . . B4 . . G4 . . . . G4 . B4 .'],
+  ['Am',  'C5 . . E5 . . A5 . . . G5 . . E5 C5 .'],
+  ['B',   'B4 . . f4 . . B4 . d5 . . . f5 . d5 .'],
+]);
+
+// Sky Dock. Full Throttle, D minor.
+score('battle',[
+  ['Dm',  'D5 . . A4 . D5 . F5 E5 . D5 . . A4 C5 .'],
+  ['Dm',  'D5 . . A4 . D5 . F5 G5 . . F5 E5 . C5 .'],
+  ['Bb',  'D5 . . F4 . a4 . D5 C5 . a4 . A4 . F4 .'],
+  ['C',   'G4 . G4 C5 . . E5 . G5 . . E5 D5 C5 . .'],
+  ['Dm',  'D5 . . A4 . D5 . F5 E5 . D5 . . A4 C5 .'],
+  ['F',   'F5 . . C5 . F5 . A5 G5 . . F5 . C5 A4 .'],
+  ['Gm',  'a4 . . D5 G5 . . D5 a4 . C5 . D5 . F5 .'],
+  ['A',   'E5 . . . c5 . A4 . . E4 A4 c5 E5 . . .'],
+
+  ['Dm',  'D4 . D5 . . A4 . F4 . . G4 A4 . . F4 .'],
+  ['Bb',  'D4 . D5 . . a4 . A4 . . F4 . . D4 F4 .'],
+  ['F',   'C5 . . A4 . C5 . . F5 . . C5 . A4 C5 .'],
+  ['C',   'E5 . . D5 C5 . . G4 . . E4 . G4 . A4 .'],
+  ['Dm',  'D4 . D5 . . A4 . F4 . . G4 A4 . . D5 .'],
+  ['Bb',  'F5 . . D5 . a4 . F4 . . D5 . . F5 . .'],
+  ['G',   'G5 . . D5 . B4 . D5 . . G4 . A4 . B4 .'],
+  ['A',   'E5 . . c5 . A4 . E4 A4 . . c5 . . E5 .'],
+
+  ['Gm',  'G4 . . . . . A4 . a4 . . . . A4 G4 .'],
+  ['Dm',  'F4 . . . . . E4 . D4 . . . . . A3 .'],
+  ['Bb',  'D4 . . . . F4 . . a4 . . . . A4 . .'],
+  ['A',   'E4 . . . . . A4 . c5 . . . A4 . E4 .'],
+  ['Bb',  'F4 . a4 . D5 . . F5 . D5 . . C5 . a4 .'],
+  ['C',   'G4 . C5 . E5 . . G5 . E5 . . D5 . C5 .'],
+  ['Dm',  'A4 . D5 . F5 . G5 . A5 . . G5 F5 . E5 .'],
+  ['A',   'E5 . E5 . c5 . A4 . c5 E5 . . . . . .'],
+
+  ['Bb',  'F5 . . . D5 . F5 . . . a5 . A5 . G5 .'],
+  ['C',   'E5 . . . G5 . E5 . . . C5 . . G4 E4 .'],
+  ['Dm',  'A4 . D5 . F5 . . D5 . . A4 . D5 . F5 .'],
+  ['Dm',  'A5 . . . A5 . G5 . . F5 . E5 . D5 C5 .'],
+  ['Bb',  'D5 . . F4 . . a4 . . . D5 . . F5 . .'],
+  ['F',   'A5 . . F5 . . C5 . . A4 . . C5 . A4 .'],
+  ['C',   'G4 . G5 . E5 . . C5 . G4 . E4 G4 . C5 .'],
+  ['A',   'c5 . . A4 . . E4 . A4 . c5 . E5 . A5 .'],
+]);
+
+// Frost Peak. Avalanche, B minor.
+score('frost',[
+  ['Bm',  'B4 . f5 . . E5 D5 . B4 . . f4 . B4 D5 .'],
+  ['Bm',  'f5 . . E5 D5 . B4 . c5 . D5 . . . . .'],
+  ['G',   'B4 . G5 . . f5 D5 . B4 . . G4 . B4 D5 .'],
+  ['A',   'E5 . . D5 c5 . A4 . . c5 D5 E5 . . . .'],
+  ['Bm',  'B4 . f5 . . E5 D5 . B4 . . f4 . B4 D5 .'],
+  ['G',   'G5 . . f5 D5 . B4 . G4 . B4 . D5 . G5 .'],
+  ['Em',  'E5 . B4 . . G4 . B4 E5 . G5 . . f5 . E5'],
+  ['Fs',  'c5 . . a4 . f4 . . . f4 a4 c5 f5 . . .'],
+
+  ['Bm',  'f5 . . D5 . . B4 . A4 . . B4 . . . .'],
+  ['G',   'G4 . B4 . . D5 . . G5 . . f5 . D5 . .'],
+  ['D',   'A4 . . D5 . . f5 . E5 . . D5 . . . .'],
+  ['A',   'c5 . E5 . . A4 . . B4 . . c5 D5 . E5 .'],
+  ['Bm',  'f5 . . D5 . . B4 . A4 . . B4 . . D5 .'],
+  ['G',   'G5 . . . f5 . . E5 . D5 . . B4 . D5 .'],
+  ['Em',  'B4 . . G4 . . E4 . G4 . B4 . E5 . . .'],
+  ['Fs',  'f5 . . . c5 . . . a4 . . c5 . E5 . .'],
+
+  ['Em',  'E4 . . . B4 . . . . G4 . . . . . .'],
+  ['Bm',  'D4 . . . f4 . . . . B4 . . . . . .'],
+  ['G',   'D5 . . . . . . . . B4 . . A4 . G4 .'],
+  ['Fs',  'f4 . . . . . . . . a4 . . c5 . E5 .'],
+  ['Bm',  'D5 . B4 . . D5 . f5 . E5 . . D5 . B4 .'],
+  ['A',   'c5 . A4 . . c5 . E5 . D5 . . c5 . A4 .'],
+  ['G',   'B4 . G4 . . B4 . D5 . E5 . . f5 . G5 .'],
+  ['Fs',  'f5 . . . f5 . E5 . c5 . a4 . . . . .'],
+
+  ['D',   'D5 . f5 . . A5 . . f5 . E5 . . D5 . .'],
+  ['A',   'E5 . . . . c5 . A4 . . E4 . A4 . c5 .'],
+  ['Bm',  'D5 . f5 . . B5 . . A5 . . f5 . E5 D5 .'],
+  ['Fsm', 'c5 . . . A4 . . f4 . . A4 . . c5 . .'],
+  ['G',   'B4 . D5 . . G5 . . . . . D5 . . B4 .'],
+  ['Em',  'E5 . . . D5 . . B4 . G4 . . E4 . . .'],
+  ['A',   'A4 . . B4 . c5 . . E5 . . f5 . E5 . .'],
+  ['Fs',  'c5 . . . a4 . . c5 . . f5 . . E5 D5 .'],
+]);
+
+// Ember Core. Redline, E Phrygian with a major dominant.
+score('ember',[
+  ['Em',  'E4 . E4 E4 G4 . E4 . B4 . E5 . D5 B4 . G4'],
+  ['Em',  'E4 . E4 E4 G4 . E4 . F4 . . E4 . D4 . .'],
+  ['F',   'F4 . F4 F4 A4 . F4 . C5 . F5 . E5 C5 . A4'],
+  ['Em',  'E4 . E4 E4 G4 . B4 . E5 . D5 . . B4 G4 .'],
+  ['Em',  'E4 . E4 E4 G4 . E4 . B4 . E5 . D5 B4 . G4'],
+  ['C',   'C5 . . G4 . E4 . G4 C5 . E5 . G5 . . .'],
+  ['D',   'D5 . . A4 . f4 . A4 D5 . f5 . A5 . G5 .'],
+  ['B',   'f5 . . d5 . B4 . . B4 . . . . . . .'],
+
+  ['Em',  'E4 . E4 G4 . . B4 . . E5 . . D5 B4 . .'],
+  ['F',   'F4 . F4 A4 . . C5 . . F5 . . E5 C5 . .'],
+  ['Em',  'E4 . E4 G4 . . B4 . . E5 . . G5 E5 . .'],
+  ['D',   'f5 . . D5 . . A4 . D5 . . A4 . G4 f4 .'],
+  ['Em',  'E4 . E4 G4 . . B4 . . E5 . . D5 B4 . .'],
+  ['F',   'F4 . F4 A4 . . C5 . . F5 . . A5 F5 . .'],
+  ['C',   'G5 . . E5 . . C5 . G4 . C5 . . E5 . .'],
+  ['B',   'd5 . . . B4 . . f4 B4 . B4 . d5 . f5 .'],
+
+  ['Em',  'E3 . . E4 . . . . E3 . . D4 . . . .'],
+  ['F',   'F3 . . F4 . . . . F3 . . C4 . . . .'],
+  ['Em',  'E3 . . E4 . . G4 . B4 . . G4 . . . .'],
+  ['B',   'B3 . . f4 . . . . B3 . . d4 . . . .'],
+  ['C',   'E4 G4 C5 . . G4 C5 . E5 . . D5 C5 . G4 .'],
+  ['D',   'f4 A4 D5 . . A4 D5 . f5 . . E5 D5 . A4 .'],
+  ['F',   'A4 C5 F5 . . C5 F5 . A5 . . G5 F5 . C5 .'],
+  ['B',   'B4 . d5 . f5 . B5 . . . . . . . . .'],
+
+  ['Am',  'E5 . . . C5 . . A4 . . C5 D5 E5 . . .'],
+  ['C',   'G5 . . E5 . C5 . . . G4 . . B4 C5 . .'],
+  ['D',   'A4 . A4 D5 . . f5 . . A5 . . f5 . D5 .'],
+  ['Em',  'B4 . . . E5 . . G5 . E5 . . D5 B4 . .'],
+  ['C',   'C5 . C5 E5 . . G5 . . E5 . . D5 C5 . .'],
+  ['D',   'D5 . D5 f5 . . A5 . . f5 . . E5 D5 . .'],
+  ['F',   'A5 . . F5 . . C5 . A4 . . F4 . . F5 .'],
+  ['B',   'f5 . . d5 . . B4 . f4 . B4 . d5 . f5 .'],
+]);
+
+// Moon Grove. Night Hunt, A minor in 6/8.
+score('grove',[
+  ['Am',  'A4 . E5 C5 . A4 . B4 C5 E5 . .'],
+  ['Am',  'E5 . D5 C5 . B4 A4 . . E4 G4 A4'],
+  ['F',   'C5 . F5 A5 . G5 F5 . C5 A4 . .'],
+  ['E',   'B4 . E5 . D5 B4 g4 . . E4 g4 B4'],
+  ['Am',  'A4 . E5 C5 . A4 . B4 C5 E5 . .'],
+  ['C',   'G5 . E5 C5 . G4 E4 . G4 C5 . .'],
+  ['Dm',  'D5 . A4 F4 . A4 D5 E5 F5 A5 . .'],
+  ['E',   'g5 . E5 B4 . g4 E4 . . . . .'],
+
+  ['Am',  'A4 . C5 E5 . . D5 . C5 B4 . .'],
+  ['G',   'G4 . B4 D5 . . B4 . . G4 A4 B4'],
+  ['F',   'C5 . . A4 . F4 A4 . . C5 . .'],
+  ['E',   'B4 . . g4 . . E4 . . E4 g4 B4'],
+  ['Am',  'A4 . C5 E5 . . D5 . C5 B4 . .'],
+  ['G',   'G4 . B4 D5 . . G5 . . D5 . .'],
+  ['Dm',  'F5 . E5 D5 . . A4 . C5 D5 . .'],
+  ['E',   'E5 . . . . . B4 . . g4 B4 E5'],
+
+  ['C',   'G5 . . E5 . C5 G4 . . E5 . .'],
+  ['G',   'D5 . . B4 . G4 D4 . . G4 A4 B4'],
+  ['Am',  'C5 . . E5 . A5 G5 . E5 C5 . .'],
+  ['Em',  'B4 . . G4 . . E4 . G4 B4 . .'],
+  ['F',   'A4 . . C5 . F5 E5 . . C5 . .'],
+  ['C',   'G4 . C5 E5 . . G5 . . E5 . .'],
+  ['G',   'D5 . G5 B5 . . A5 . G5 D5 . .'],
+  ['E',   'E5 . . . . . E5 . D5 B4 . .'],
+
+  ['Am',  'A4 . C5 E5 . . A5 . E5 C5 . .'],
+  ['C',   'G4 . C5 E5 . . G5 . E5 C5 . .'],
+  ['Dm',  'F4 . A4 D5 . . F5 . E5 D5 . .'],
+  ['Am',  'C5 . . A4 . . E4 . . C5 B4 A4'],
+  ['F',   'A4 . . F5 . . C5 . . A4 . .'],
+  ['G',   'B4 . . G5 . . D5 . . B4 . .'],
+  ['E',   'g4 . B4 E5 . . B4 . E5 g5 . .'],
+  ['E',   'B5 . . g5 . . E5 . D5 B4 g4 E4'],
+]);
+
+// Victory fanfare.
+score('victory',[
+  ['D',   'D4 . f4 . A4 . D5 . . . f5 . E5 . D5 .'],
+  ['G',   'B4 . . D5 . . G5 . . . . . . . . .'],
+]);
+
+// Only allocate waves for pitches used by the lead. Depth = +/- 11 cents.
+mark('waveLow'); emit(...pitches.map((p,n)=>leadNotes.has(n)?'<wave'+n:0));
+mark('waveHigh'); emit(...pitches.map((p,n)=>leadNotes.has(n)?'>wave'+n:0));
+for(const n of leadNotes){
+  mark('wave'+n);
+  for(let i=0;i<24;i++){
+    const pitch=Math.min(16383,Math.round(pitches[n]*2**(11*Math.sin(i*Math.PI/12)/1200)));
+    emit(pitch&255,pitch>>8);
   }
 }
-mark('menu');
-bar('Em','B4 . . G4 . . E5 . . . D5 . B4 . G4 .',1);
-bar('C', 'C5 . . . G4 . . E4 G4 . . . . . A4 .',1);
-bar('G', 'B4 . . G4 . . D5 . . . B4 . G4 . A4 .',1);
-bar('D', 'A4 . . . f4 . D4 . . . . . D4 E4 f4 .',1,true);
-bar('Em','G4 . B4 . . . E5 . . . D5 B4 . . G4 .',1);
-bar('C', 'C5 . . E5 . . G5 . . . E5 . . D5 C5 .',1);
-bar('Am','E5 . . C5 . . A4 . C5 . . A4 . . E4 .',1);
-bar('B', 'f4 . . . B4 . . . d5 . . . B4 . A4 .',1,true);
-bar('C', 'G4 . . C5 . . E5 . . . . D5 E5 . G5 .',1);
-bar('D', 'f5 . . . A4 . . D5 . . . . A4 . B4 .',1);
-bar('Em','G4 . . B4 . . E5 . G5 . . f5 . . D5 .',1);
-bar('Em','E5 . . . . . B4 . . . . . E4 G4 A4 B4',1,true);
-bar('C', 'C5 . . G4 . E4 . G4 . . C5 . . . E5 .',1);
-bar('G', 'D5 . . . B4 . . G4 . . . . G4 . B4 .',1);
-bar('Am','C5 . . E5 . . A5 . . . G5 . . E5 C5 .',1);
-bar('B', 'B4 . . f4 . . B4 . d5 . . . f5 . d5 .',1,true);
-emit(0xff);
-mark('battle');
-bar('Dm','D4 . D5 . . A4 . F4 . . G4 A4 . . F4 .',2);
-bar('Bb','D4 . D5 . . a4 . A4 . . F4 . . D4 F4 .',2);
-bar('F', 'C5 . . A4 . C5 . . F5 . . C5 . A4 C5 .',2);
-bar('C', 'E5 . . D5 C5 . . G4 . . E4 . G4 . A4 .',2,true);
-bar('Dm','D4 . D5 . . A4 . F4 . . G4 A4 . . D5 .',2);
-bar('Bb','F5 . . D5 . a4 . F4 . . D5 . . F5 . .',2);
-bar('G', 'G5 . . D5 . B4 . D5 . . G4 . A4 . B4 .',2);
-bar('A', 'E5 . . c5 . A4 . E4 A4 . . c5 . . E5 .',2,true);
-bar('Bb','F5 . . . D5 . F5 . . . a5 . A5 . G5 .',2);
-bar('C', 'E5 . . . G5 . E5 . . . C5 . . G4 E4 .',2);
-bar('Dm','A4 . D5 . F5 . . D5 . . A4 . D5 . F5 .',2);
-bar('Dm','A5 . . . A5 . G5 . . F5 . E5 . D5 C5 .',2,true);
-bar('Bb','D5 . . F4 . . a4 . . . D5 . . F5 . .',2);
-bar('F', 'A5 . . F5 . . C5 . . A4 . . C5 . A4 .',2);
-bar('C', 'G4 . G5 . E5 . . C5 . G4 . E4 G4 . C5 .',2);
-bar('A', 'c5 . . A4 . . E4 . A4 . c5 . E5 . A5 .',2,true);
-emit(0xff);
-mark('victory');
-bar('D', 'D4 . f4 . A4 . D5 . . . f5 . E5 . D5 .',2);
-bar('G', 'B4 . . D5 . . G5 . . . . . . . . .',1);
-emit(0xfe);
-
-// Each stage has its own time feel. Dots in the bass/arp patterns are rests.
-// Letters R, T, F, O, H and P are the root, third, fifth, octave, high third and high fifth.
-function stageBar(harmony,melody,bass,counter,beat,fill=false){
-  const [base,third,fifth]=chord[harmony], root=note(base);
-  const intervals={R:0,T:third,F:fifth,O:12,H:12+third,P:12+fifth};
-  const part=(s,octave)=>[...s.replaceAll(' ','')].map(n=>n==='.'?0:root+octave+intervals[n]);
-  const lead=melody.trim().split(/\s+/).map(note), low=part(bass,0), high=part(counter,24);
-  const drums=[...beat.replaceAll(' ','')].map(n=>({K:kick|hat,k:kick,S:snare|hat,s:snare,h:hat,'.':0})[n]);
-  if([low,high,drums].some(row=>row.length!==lead.length))throw Error('Meter mismatch '+melody);
-  for(let i=0;i<lead.length;i++){
-    const accent=fill && i>=lead.length-3 ? snare:0;
-    emit(lead[i],low[i],high[i],drums[i]|accent);
-  }
-}
-
-// Frost Peak. A bell call over a rolling octave pulse, B minor, 125 bpm.
-mark('frost');
-function ice(c,m,turn=false){
-  stageBar(c,m,'R... O.F. R..O ..F.','.F.O .H.F .T.O .F.T','K.hh S.h. K.kh S.h.',turn);
-}
-ice('Bm','f5 . . D5 . . B4 . A4 . . B4 . . . .');
-ice('G', 'G4 . B4 . . D5 . . G5 . . f5 . D5 . .');
-ice('D', 'A4 . . D5 . . f5 . E5 . . D5 . . . .');
-ice('A', 'c5 . E5 . . A4 . . B4 . . c5 D5 . E5 .',true);
-ice('Bm','f5 . . D5 . . B4 . A4 . . B4 . . D5 .');
-ice('G', 'G5 . . . f5 . . E5 . D5 . . B4 . D5 .');
-ice('Em','B4 . . G4 . . E4 . G4 . B4 . E5 . . .');
-ice('Fs','f5 . . . c5 . . . a4 . . c5 . E5 . .',true);
-ice('D', 'D5 . f5 . . A5 . . f5 . E5 . . D5 . .');
-ice('A', 'E5 . . . . c5 . A4 . . E4 . A4 . c5 .');
-ice('Bm','D5 . f5 . . B5 . . A5 . . f5 . E5 D5 .');
-ice('Fsm','c5 . . . A4 . . f4 . . A4 . . c5 . .',true);
-ice('G', 'B4 . D5 . . G5 . . . . . D5 . . B4 .');
-ice('Em','E5 . . . D5 . . B4 . G4 . . E4 . . .');
-ice('A', 'A4 . . B4 . c5 . . E5 . . f5 . E5 . .');
-ice('Fs','c5 . . . a4 . . c5 . . f5 . . E5 D5 .',true);
-emit(0xff);
-
-// Ember Core. Galloping picked bass, overdriven pulse, E with a Phrygian flat second.
-mark('ember');
-function fire(c,m,turn=false){
-  stageBar(c,m,'R.RR R.RR O.FF R.RF','..F. .O.. ..F. .T.O','Khkk S.hk Khkk S.hh',turn);
-}
-fire('Em','E4 . E4 G4 . . B4 . . E5 . . D5 B4 . .');
-fire('F', 'F4 . F4 A4 . . C5 . . F5 . . E5 C5 . .');
-fire('Em','E4 . E4 G4 . . B4 . . E5 . . G5 E5 . .');
-fire('D', 'f5 . . D5 . . A4 . D5 . . A4 . G4 f4 .',true);
-fire('Em','E4 . E4 G4 . . B4 . . E5 . . D5 B4 . .');
-fire('F', 'F4 . F4 A4 . . C5 . . F5 . . A5 F5 . .');
-fire('C', 'G5 . . E5 . . C5 . G4 . C5 . . E5 . .');
-fire('B', 'd5 . . . B4 . . f4 B4 . B4 . d5 . f5 .',true);
-fire('Am','E5 . . . C5 . . A4 . . C5 D5 E5 . . .');
-fire('C', 'G5 . . E5 . C5 . . . G4 . . B4 C5 . .');
-fire('D', 'A4 . A4 D5 . . f5 . . A5 . . f5 . D5 .');
-fire('Em','B4 . . . E5 . . G5 . E5 . . D5 B4 . .',true);
-fire('C', 'C5 . C5 E5 . . G5 . . E5 . . D5 C5 . .');
-fire('D', 'D5 . D5 f5 . . A5 . . f5 . . E5 D5 . .');
-fire('F', 'A5 . . F5 . . C5 . A4 . . F4 . . F5 .');
-fire('B', 'f5 . . d5 . . B4 . f4 . B4 . d5 . f5 .',true);
-emit(0xff);
-
-// Moon Grove. A pipe dances against a glass pluck and a wooden rim in 6/8.
-mark('grove');
-function wood(c,m,turn=false){
-  stageBar(c,m,'R.. F.. O.. F.T','.TF .OF .TH .FO','K.h k.h S.h k.h',turn);
-}
-wood('Am','A4 . C5 E5 . . D5 . C5 B4 . .');
-wood('G', 'G4 . B4 D5 . . B4 . . G4 A4 B4');
-wood('F', 'C5 . . A4 . F4 A4 . . C5 . .');
-wood('E', 'B4 . . g4 . . E4 . . E4 g4 B4',true);
-wood('Am','A4 . C5 E5 . . D5 . C5 B4 . .');
-wood('G', 'G4 . B4 D5 . . G5 . . D5 . .');
-wood('Dm','F5 . E5 D5 . . A4 . C5 D5 . .');
-wood('E', 'E5 . . . . . B4 . . g4 B4 E5',true);
-wood('C', 'G5 . . E5 . C5 G4 . . E5 . .');
-wood('G', 'D5 . . B4 . G4 D4 . . G4 A4 B4');
-wood('Am','C5 . . E5 . A5 G5 . E5 C5 . .');
-wood('Em','B4 . . G4 . . E4 . G4 B4 . .',true);
-wood('F', 'A4 . . C5 . F5 E5 . . C5 . .');
-wood('C', 'G4 . C5 E5 . . G5 . . E5 . .');
-wood('G', 'D5 . G5 B5 . . A5 . G5 D5 . .');
-wood('E', 'E5 . . . . . E5 . D5 B4 . .',true);
-wood('Am','A4 . C5 E5 . . A5 . E5 C5 . .');
-wood('C', 'G4 . C5 E5 . . G5 . E5 C5 . .');
-wood('Dm','F4 . A4 D5 . . F5 . E5 D5 . .');
-wood('Am','C5 . . A4 . . E4 . . C5 B4 A4',true);
-wood('F', 'A4 . . F5 . . C5 . . A4 . .');
-wood('G', 'B4 . . G5 . . D5 . . B4 . .');
-wood('E', 'g4 . B4 E5 . . B4 . E5 g5 . .');
-wood('E', 'B5 . . g5 . . E5 . D5 B4 g4 E4',true);
-emit(0xff);
 
 // Sound effects. Each pitch lasts 16 ms. Optional one-shot impact runs on voice seven.
 function fx(name,src,level,accent,notes){
   mark(name);
-  emit(src,level,accent||3,accent?192:64,...notes.map(n=>typeof n==='number'?n:note(n)),0);
+  emit(src,Math.round(level*.81),accent||3,accent?192:64,...notes.map(n=>typeof n==='number'?n:note(n)),0);
 }
 fx('cursor',2,45,0,['E5','E5','B5','B5']);
 fx('accept',0,48,0,['G4','G4','B4','B4','D5','D5','G5','G5']);
@@ -328,13 +496,13 @@ fx('fight',0,56,4,['E4','G4','B4','E5','G5','B5','B5','B5']);
 // Filter-zero BRR, 16 samples/block. Synthesized percussion uses a fixed random seed.
 let seed=1217;
 function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1;}
-function sample(index,blocks,fn){
+function sample(index,blocks,fn,loop=blocks===2){
   mark('sample'+index);
   for(let b=0;b<blocks;b++){
     const s=Array.from({length:16},(_,i)=>fn(b*16+i));
     const shift=Math.max(0,Math.min(12,Math.ceil(Math.log2(Math.max(...s.map(Math.abs))*4096))));
     const nib=s.map(v=>Math.max(-8,Math.min(7,Math.round(v*28672/(1<<shift))))&15);
-    emit(shift*16+(b===blocks-1?(blocks===2?3:1):0));
+    emit(shift*16+(b===blocks-1?(loop?3:1):0));
     for(let i=0;i<16;i+=2)emit(nib[i]*16+nib[i+1]);
   }
 }
@@ -359,6 +527,70 @@ sample(13,50,i=>Math.exp(-i/145)*(.42*Math.sin(1.43*i)+.23*Math.sin(2.28*i)+.34*
 sample(14,60,i=>Math.exp(-i/265)*Math.tanh(1.5*Math.sin(.033*i+19*(1-Math.exp(-i/70))))+.28*noise()*Math.exp(-i/25));
 sample(15,48,i=>Math.exp(-i/171)*(.59*Math.sin(.308*i)+.35*Math.sin(.706*i))+.6*noise()*Math.exp(-i/90));
 
+// Arena drum kit. 500 BRR blocks = 4500 bytes.
+// Times in seconds. A smooth release at each block-aligned end prevents clicks.
+{
+  const tone=(t,hz,cycles=0)=>sin(t*hz+cycles,32);
+  const fall=(t,seconds)=>Math.exp(-t/seconds);
+  function drum(index,blocks,rate,voice){
+    let last=0;
+    sample(index,blocks,i=>{
+      const t=i/rate, n=noise(), air=n-.67*last;
+      last=n;
+      const release=Math.min(1,(blocks*16-1-i)/(.012*rate));
+      return Math.tanh(voice(t,n,air))*release*release*(3-2*release);
+    });
+  }
+
+  // Kick. A descending head transient settles into a saturated 54 Hz thump.
+  drum(16,76,8192,(t,n,air)=>{
+    const bend=1.56*(1-fall(t,.010))+.72*(1-fall(t,.028));
+    const skin=tone(t,54,bend)+.17*fall(t,.042)*tone(t,108,2*bend);
+    const beater=(.78*air+.62*tone(t,1770))*fall(t,.0027);
+    return 2.25*skin*fall(t,.051)+beater+.39*n*fall(t,.008);
+  });
+
+  // Rock snare. Two modes of the drum head, a short stick tap and loose wires.
+  drum(17,74,10240,(t,n,air)=>{
+    const head=tone(t,191,.48*(1-fall(t,.008)))+.45*tone(t,332);
+    const wires=(1.34*air+.42*n)*(.87+.13*tone(t,87));
+    return 1.33*head*fall(t,.034)+wires*fall(t,.053)+1.08*tone(t,1460)*fall(t,.002);
+  });
+
+  // Short and open cymbals share inharmonic partials. The open one blooms
+  // after the stick transient and sustains a lower, wider band of shimmer.
+  const metal=t=>tone(t,3781)+tone(t,4681)+tone(t,5167)+tone(t,6103);
+  drum(18,34,16384,(t,n,air)=>
+    (1.95*air+.27*metal(t)+.38*tone(t,2685))*fall(t,.0125));
+  drum(19,162,16384,(t,n,air)=>{
+    const wash=1.42*air+.33*n+.19*metal(t)+.22*tone(t,2357,.19*tone(t,521));
+    return wash*(1.3-.70*fall(t,.010))*fall(t,.072)+1.12*air*fall(t,.004);
+  });
+
+  // Tom. Resonating skin and shell, with a much gentler pitch drop than the kick.
+  drum(20,84,10240,(t,n,air)=>{
+    const bend=.98*(1-fall(t,.022));
+    const head=tone(t,121,bend)+.34*tone(t,192,1.58*bend)+.14*tone(t,274,bend);
+    return 1.67*head*fall(t,.049)+(.69*air+.48*n)*fall(t,.005);
+  });
+
+  // Industrial snare. Clanging FM sidebands under a gated wire rattle.
+  drum(21,70,10240,(t,n,air)=>{
+    const clang=tone(t,687,.32*tone(t,483)*fall(t,.049))+.61*tone(t,1051);
+    const wire=air*(1.24+.52*tone(t,197));
+    return 1.10*tone(t,216)*fall(t,.029)+.77*clang*fall(t,.048)+wire*fall(t,.066);
+  });
+}
+
+// Brass, picked bass, double-stop guitar, ice chime, driven lead and reed.
+// The 64-sample guitar loop contains two cycles of the root and three of the fifth.
+sample(22,2,i=>.79*Math.tanh(1.38*sin(i)+.69*sin(i,2)+.32*sin(i,3)+.19*sin(i,5)));
+sample(23,2,i=>.83*Math.tanh(1.78*sin(i)+.50*sin(i,2)+.28*sin(i,4)+.19*sin(i,7)));
+sample(24,4,i=>.75*Math.tanh(1.65*sin(i)+1.05*sin(i,1.5)+.46*sin(i,3)),true);
+sample(25,2,i=>.68*sin(i)+.18*sin(i,2)-.16*sin(i,3)+.14*sin(i,5)+.08*sin(i,8));
+sample(26,2,i=>.73*Math.tanh(2.2*sin(i)+.66*sin(i,3)-.32*sin(i,4)+.44*sin(i,7)));
+sample(27,2,i=>.74*sin(i)+.27*sin(i,2)+.20*sin(i,3)-.105*sin(i,5));
+
 for(const [offset,key] of refs){
   const name=key.slice(1),value=labels.get(name);
   if(value===undefined)throw Error('Label missing '+key);
@@ -366,6 +598,6 @@ for(const [offset,key] of refs){
   if(key[0]==='~' && (delta< -128 || delta>127))throw Error('Short branch overflow '+name);
   data[offset]=({'<':value,'>':value>>8,'~':delta,'#':labels.get('endSettings')-value})[key[0]]&255;
 }
-if(data.length>10350)throw Error('Audio budget exceeded');
+if(data.length>21800)throw Error('Audio budget exceeded');
 fs.writeFileSync(path.resolve(__dirname,'../assets/audio.bin'),Buffer.from(data));
 console.log('SPC700 image: '+data.length+' bytes');

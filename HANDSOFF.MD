@@ -1,29 +1,31 @@
 # Mayhem Madness. Overdracht aan Claude.
 
-## 22 december 2026. SMC toegevoegd en getest.
+## 22 december 2026. Muziek die versnelt tijdens de ontknoping.
 
-[MayhemMadness.smc](MayhemMadness.smc) en [MayhemMadness.sfc](MayhemMadness.sfc) bevatten hetzelfde spel, inclusief de vier arenathema’s en elf geluidseffecten. De SMC is 524.800 bytes groot. Na de eerste 512 bytes van de copierheader volgt de volledige SFC van 524.288 bytes. De spelcode is ongewijzigd.
+Davy vroeg om spannendere muziek. De vier arena’s hebben nu elk 32 maten met een eigen openingsriff, een rustiger middenstuk en een opbouw naar de finale. De muziek versnelt één keer per duel zodra een van beide spelers nog één leven heeft of de klok op 30 seconden komt. Het nummer speelt op dezelfde plek verder. Bij een revanche of herstart begint de muziek weer op normaal tempo. Training houdt het gewone tempo. De spelregels, vechters en aanvalstiming zijn ongewijzigd.
 
-Snes9x 1.63 gaf bij dezelfde invoer in alle vier de arena’s identieke audio en dezelfde gecontroleerde beeldframes voor beide bestanden. De automatische arcadetest met de SMC doorliep met Pip alle negen gevechten, het trofeescherm en de terugkeer naar het titelscherm.
+| Arena | Nummer | Maatsoort | Timertikken per zestiende, normaal → finale |
+| --- | --- | --- | --- |
+| Sky Dock | Full Throttle | 4/4 | 12 → 11 |
+| Frost Peak | Avalanche | 4/4 | 13 → 12 |
+| Ember Core | Redline | 4/4 | 10 → 9 |
+| Moon Grove | Night Hunt | 6/8 | 12 → 11 |
 
-**Bij een nieuwe release.** `make` bouwt de SFC. Maak daarna de SMC vanuit die nieuwe SFC en lever beide bestanden samen op. De onderstaande opdrachten zijn getest voor de huidige 512 KiB LoROM zonder SRAM. Controleer bij een ander formaat ook de headerinstellingen.
+**Audio aanpassen.** In [src/main.asm](src/main.asm) zet `init_round` het veld `rush` op $2E terug op nul. Tijdens een duel stuurt `raise_tempo` commando 18 naar de SPC700. In [tools/sound.cjs](tools/sound.cjs) duurt een timertik ongeveer 8 ms. Het commando verkort de tijd per zestiende met één tik. De elf effecten op stemmen 6 en 7 behouden hun eigen interval van 16 ms. De melodie en begeleiding hebben een stereo-echo van 144 ms. Reserveer daarvoor $8000 tot en met $C7FF in het audiogeheugen. De BRR-samples worden in de broncode gesynthetiseerd. De huidige `assets/audio.bin` is 19.723 bytes groot. Controleer bij uitbreiding ook `endcode` in `build/game.lbl`. De grens in ROM-bank 0 is $FFC0.
+
+**Bouwen en uitbrengen.** `make` maakt nu automatisch [MayhemMadness.sfc](MayhemMadness.sfc) en [MayhemMadness.smc](MayhemMadness.smc). De SMC bevat een copierheader van 512 bytes gevolgd door de volledige SFC. Bij een wijziging in ROM-grootte, mapper of SRAM moet je ook de header in [tools/rom.cjs](tools/rom.cjs) nalopen. Werk na een audiowijziging de broncode, `assets/audio.bin`, beide ROM’s en de SHA-256-waarden in de README samen bij.
 
 ```sh
-node <<'NODE'
-const fs = require('node:fs')
-const rom = fs.readFileSync('MayhemMadness.sfc')
-if (rom.length !== 524288) throw Error('Controleer de ROM-grootte en header')
-const header = Buffer.alloc(512)
-header.writeUInt16LE(rom.length / 8192, 0)
-header[2] = 0x0c
-header.set([0xaa, 0xbb, 0x04], 8)
-fs.writeFileSync('MayhemMadness.smc', Buffer.concat([header, rom]))
-NODE
+make
 cmp -i 512:0 MayhemMadness.smc MayhemMadness.sfc
-sha256sum MayhemMadness.smc
+sha256sum MayhemMadness.sfc MayhemMadness.smc
 ```
 
-SHA-256 van de SMC bij deze overdracht is `724e0ebed68bc2def461addcd5a2860974e19bc8c373cd8c1c3632a14367fd1b`.
+**Getest in Snes9x 1.63.** Een schone build leverde beide ROM’s byte voor byte opnieuw op. Bij gelijke invoer waren de geluidsopnamen en gecontroleerde beeldframes op alle vier de podia gelijk tussen SFC en SMC. De menu- en arenamuziek liepen door bij herhaling en de fanfare eindigde in stilte. Met twee virtuele controllers zijn het laatste leven en de revanche in elke arena getest. Een duel zonder knock-outs op Sky Dock bevestigde ook de versnelling bij 30 seconden. De SMC doorliep met Bolt alle negen Arcade Tour-gevechten en het trofeescherm zonder clipping in de opname. [De arcadetest](tests/arcade.c) controleert nu per spelframe de vlag voor de versnelling. Voor een hoorbare controle kun je in 2P Versus speler twee tweemaal van het platform laten lopen.
+
+## 22 december 2026. Eerste SMC.
+
+De [eerste SMC met de eerdere soundtrack](https://github.com/davyschroeder/MayhemMadness/blob/c83e3849c83abc1e105650ddcf36ac0e1e26e6c7/MayhemMadness.smc) blijft beschikbaar voor vergelijking. De bestanden in de hoofdmap bevatten de nieuwe muziek.
 
 ## 22 december 2026. Eerste speelbare versie.
 
@@ -52,7 +54,7 @@ De ROM bevat een arcadereeks met negen rivalen en een trofee, VS CPU, lokale due
 | [src/audio.asm](src/audio.asm) en [tools/sound.cjs](tools/sound.cjs) | Upload naar de SPC700, melodieën, instrumenten en geluidseffecten. Elke arena heeft een eigen muzieklus. |
 | [tools/graphics.cjs](tools/graphics.cjs) en [tools/pack-title.cjs](tools/pack-title.cjs) | Achtergronden, lettertype, effecten, extra kostuumpaletten en scrolltabellen. |
 | [tools/pack-fighters.cjs](tools/pack-fighters.cjs) | Controleert alle pixels van de atlas en verpakt de animaties in 4bpp OBJ-tegels. |
-| [tools/rom.cjs](tools/rom.cjs) | Bouwt de ROM-banken, schrijft de checksum en controleert de resetvector. |
+| [tools/rom.cjs](tools/rom.cjs) | Bouwt beide ROM-formaten, schrijft de checksum en controleert de resetvector. |
 
 ## Grafische afspraken.
 
@@ -64,7 +66,7 @@ De hoofdvloer loopt van x=28 tot en met x=227 met y=176. De bovenste platforms z
 
 ## Teststatus en aandachtspunten.
 
-- Een schone build leverde exact dezelfde ROM van 524.288 bytes op. De SHA-256 staat in de README.
+- De SFC is 524.288 bytes groot en de SMC 524.800 bytes. De SHA-256-waarden staan in de README.
 - In Snes9x 1.63 zijn alle vijf spelstanden, beide controllerpoorten, pauze, opnieuw starten, selectie en het einde van Arcade Tour gecontroleerd. De test in [tests/arcade.c](tests/arcade.c) haalde met Bolt op Easy via controllerinvoer alle negen rondes en keerde via het trofeescherm terug naar het titelscherm.
 - In [tests/matches.csv](tests/matches.csv) staan 3.600 CPU-duels. De totale winstpercentages lagen tussen 47,5 en 53,8 procent. De helft van de proeven gebruikte nieuwe startwaarden na het afstellen. Kijk bij latere wijzigingen ook naar afzonderlijke combinaties. Kiko won 51 van de 80 duels tegen Toro.
 - De belangrijkste resterende controles zijn twee menselijke spelers, een fysieke SNES en PAL-timing. De huidige NTSC-versie telt zestig spelstappen per seconde. Op een geforceerd 50 Hz-systeem kunnen de snelheid en het tijdsverloop afwijken.
