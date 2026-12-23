@@ -5,7 +5,7 @@
  *   cc -O2 -std=c99 tests/matchups.c /absolute/path/snes9x_libretro.so -o build/matchups
  *   build/matchups build/test.sfc build/results.csv 0 1
  *
- * The optional numbers after the CSV path are stage (0..3), number of full
+ * The optional numbers after the CSV path are stage (0..8), number of full
  * sweeps, worker index (zero based) and number of workers. Use a separate
  * CSV file per worker. Each full sweep runs 90 matches with identical RNG
  * seeds for both seatings of each non-mirror pair. No inputs are injected
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Usage: %s test.sfc results.csv [stage] [sweeps] [worker] [workers]\n", argv[0]);
         return 1;
     }
-    int stage = argc > 3 ? number(argv[3], 0, 3) : 0;
+    int stage = argc > 3 ? number(argv[3], 0, 8) : 0;
     int sweeps = argc > 4 ? number(argv[4], 1, 1000) : 1;
     int workers = argc > 6 ? number(argv[6], 1, 45) : 1;
     int worker = argc > 5 ? number(argv[5], 0, workers-1) : 0;

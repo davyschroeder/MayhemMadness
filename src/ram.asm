@@ -2,7 +2,7 @@
 state = $00
 ticks = $02
 mode = $04            ; 0 arcade, 1 CPU exhibition, 2 local versus, 3 sparring, 4 CPU showcase
-stage = $06           ; 0..3
+stage = $06           ; 0..8
 level = $08           ; CPU difficulty 0 easy, 1 normal, 2 expert
 roundno = $0a
 winner = $0c          ; 0 or 2, 4 draw
@@ -46,6 +46,11 @@ sy = $0154
 svx = $0158
 pose = $015c          ; 0..7 as in atlas
 ; $0160..$01bf combat persistent
+railX = $0190         ; paired moving ledges, Q12.4
+railY = $0194
+railPhase = $0198     ; 256 frames, advances only during simulation
+railLastX = $019a
+railLastY = $019e
 ; $01c0..$01ff CPU persistent
 ; $0200..$041f OAM, $0800..$0fff HUD tilemap
 btnB = $8000

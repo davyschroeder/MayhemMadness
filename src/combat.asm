@@ -2,6 +2,7 @@
 ; Positions and velocities are signed Q12.4. No PPU, OAM or DMA access here.
 .al
 .xl
+cbOldTop   = $b0
 cbPrevY    = $80
 cbPlatX    = $82
 cbPlatY    = $84
@@ -59,7 +60,7 @@ cbStartFighter:
     dex
     dex
     bpl cbStartFighter
-    rts
+    jmp rails_init
 
 cbSpawn:
     ; Preserve stock and kind. Reset only this actor's paired fields.
@@ -97,6 +98,7 @@ cbZeroSelf:
     rts
 
 combat_step:
+    jsr rails_step
     stz cbHitDmg
     stz cbHitDmg+2
     ldx #0
@@ -684,6 +686,7 @@ cbLand:
     sta cbPlatEnd
     lda #176*16
     sta cbPlatY
+    sta cbOldTop
     lda #1
     sta cbPlatID
     jsr cbSurface
@@ -691,6 +694,8 @@ cbLand:
     lda cbDrop,x
     bne cbAir
     lda stage
+    cmp #4
+    bcs railLanding
     asl a
     asl a
     tay
@@ -701,6 +706,16 @@ cbLand:
     iny
     inc cbPlatID
     jsr cbLedge
+    bcs cbLanded
+    bra cbAir
+railLanding:
+    ldy #0
+    inc cbPlatID
+    jsr rail_surface
+    bcs cbLanded
+    ldy #2
+    inc cbPlatID
+    jsr rail_surface
     bcs cbLanded
 cbAir:
     lda ground,x
@@ -728,6 +743,7 @@ cbLedge:
     sta cbPlatEnd
     lda cbPlatformY,y
     sta cbPlatY
+    sta cbOldTop
 cbSurface:
     lda px,x
     cmp cbPlatX
@@ -740,7 +756,7 @@ cbSurface:
     cmp cbPlatY
     bmi cbMiss
     lda cbPrevY
-    cmp cbPlatY
+    cmp cbOldTop
     beq cbTouch
     bpl cbMiss
 cbTouch:

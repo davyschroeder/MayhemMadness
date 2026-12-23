@@ -97,24 +97,16 @@ function roster(){
  save('roster');
 }
 function venues(){
- base(184,28);
- for(let i=0;i<4;i++){
-   let cx=(i%2)?188:68,cy=i<2?64:144;
-   const a=[0xffb148,0x6effed,0xff6d49,0xc680ff][i];
-   const bg=magick([art+'stage'+i+'.png','-filter','Lanczos','-resize','96x60!','-unsharp','0x0.72+0.75+0.01','-depth','8','rgb:-']);
-   frame(cx-51,cy-33,102,66,a);
-   for(let y=0;y<60;y++)for(let x=0;x<96;x++){
-      let color=bg.readUIntBE((x+y*96)*3,3);
-      if(x===0||x===95||y===0||y===59)color=mix(color,0x030410,.22);
-      paint(cx-48+x,cy-30+y,color);
-   }
-   for(let j=0;j<2;j++) {
-    for(let k=0;k<4;k++){
-      let x=j?cx+36-k*3:cx-37+k*3;
-      box(x,cy-33,2,1,a);
-      box(x,cy+31,2,1,mix(a,0x0f1734,.35));
-    }
-   }
+ base(187,26);
+ const arenas=require('./arenas.cjs');
+ for(let i=0;i<9;i++){
+   const cx=48+80*(i%3),cy=44+56*Math.floor(i/3);
+   const a=[0xffb148,0x6effed,0xff6d49,0xc680ff,0xff61d4,0x59ffed,0xfebb43,0x65efbd,0xb097ff][i];
+   const input=i<4?magick([art+'stage'+i+'.png','-depth','8','rgb:-']):arenas.compose(i,true);
+   const bg=magick(['-size','256x224','-depth','8','rgb:-','-filter','Lanczos','-resize','68x34!','-unsharp','0x0.72+0.9+0.01','-depth','8','rgb:-'],input);
+   frame(cx-37,cy-20,74,40,a);
+   for(let y=0;y<34;y++)for(let x=0;x<68;x++)paint(cx-34+x,cy-17+y,bg.readUIntBE((x+y*68)*3,3));
+   box(cx-5,cy+18,10,1,a);
  }
  save('venues');
 }

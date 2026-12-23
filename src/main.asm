@@ -202,6 +202,7 @@ scorewin:
 
 .include "cpu.asm"
 .include "combat.asm"
+.include "arenas.asm"
 .if !TEST
 .include "audio.asm"
 .include "video.asm"
@@ -216,7 +217,7 @@ endcode:
 .cerror * > $ffc0, "Code exceeds bank zero"
 .fill $ffc0-*, $ff
 .text "MAYHEM MADNESS       "
-.byte $20,$00,$09,$00,$01,$00,$00
+.byte $20,$00,$0a,$00,$01,$00,$00
 .word $ffff,$0000
 .fill 4,$00
 .word ignore,ignore,ignore,ignore,ignore,ignore

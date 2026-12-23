@@ -4,7 +4,7 @@
 
 **[Download SMC](https://github.com/davyschroeder/MayhemMadness/raw/refs/heads/main/MayhemMadness.smc)** · **[Download SFC](https://github.com/davyschroeder/MayhemMadness/raw/refs/heads/main/MayhemMadness.sfc)** · [Combat guide](COMBAT.md) · [Balance results](BALANCE.md) · [Claude handoff](HANDSOFF.MD)
 
-Knock your rival off a floating shipyard, an icy summit, a furnace or a moonlit forest platform. Every hit adds damage. As the percentage rises, opponents fly farther. Fight through nine rivals in Arcade Tour or plug in a second controller for a local duel.
+Knock your rival off nine stages. Race a train, ride a pair of underwater lifts or fight on crystals orbiting a distant planet. Every hit adds damage. As the percentage rises, opponents fly farther. Fight through nine rivals in Arcade Tour or plug in a second controller for a local duel.
 
 ## Quick start.
 
@@ -18,9 +18,9 @@ Open [MayhemMadness.smc](MayhemMadness.smc) or [MayhemMadness.sfc](MayhemMadness
 | Training | Practise against a stationary rival with unlimited lives and no clock. Select resets the fight. |
 | CPU Showdown | Choose both CPUs and the arena, then watch the matchup. |
 
-On the roster, press A to lock in. X unlocks a local selection. When picking the CPU opponent, Select returns to your own fighter. On the arena screen, X rolls a random stage. A starts the match.
+On the roster, press A to lock in. X unlocks a local selection. When picking the CPU opponent, Select returns to your own fighter. On the arena screen, move around the 3 × 3 grid with the D-pad. Each row and column wraps. Press X for a random arena and A to fight.
 
-![Fighter select](preview/roster.png) ![Stage select](preview/arenas.png)
+![Fighter select](preview/roster.png)
 
 ## Play another round.
 
@@ -28,7 +28,7 @@ On the roster, press A to lock in. X unlocks a local selection. When picking the
 
 In 2P Versus, **either controller** can use the results menu immediately. Press **Up / Down** to move the gold bar and **A / Start** to confirm. Choose a rematch, pick new fighters, change the arena or return to the title. **X** goes straight to the roster and **Select** returns to the title. Release any button held during the knockout before pressing it again.
 
-In Arcade Tour, the first option advances after a win, retries after a loss or draw, and opens the trophy after the ninth win. The tour picks the arena.
+In Arcade Tour, the first option advances after a win, retries after a loss or draw, and opens the trophy after the ninth win. The tour visits each arena once in grid order. A retry keeps the same arena.
 
 ## Make the last life count.
 
@@ -74,11 +74,27 @@ In **Training**, try a direction and the attack button together. The strip below
 | Cinder | Quake | Launch nearby fighters on either side. |
 | Moss | Sun arrow | Cover a horizontal approach with a fast projectile. |
 
-See the [fighter tables and timing windows](COMBAT.md) and [7,200 CPU matches](BALANCE.md) for the numbers behind the moves.
+See the [fighter tables and timing windows](COMBAT.md) and [16,200 CPU matches](BALANCE.md) for the numbers behind the moves.
 
 ## From the cartridge.
 
-Captured in Snes9x. The four arenas have different platform layouts, animated backgrounds and original music.
+Captured in Snes9x. The first four arenas keep their original layouts. Five more feature moving platforms. In every arena you can jump through the upper ledges, ride them and tap Down to drop. The main floor stays put.
+
+| Moving arena | How to play it |
+| --- | --- |
+| **Neon Rush** | The two trains pass each other at different heights. Drop from the top one as they cross. |
+| **Tide Ruins** | One lift rises as the other sinks. Jump across when they meet in the middle. |
+| **Dune Vault** | Two gates slide together and hold. Attack across the narrow gap before they pull apart. |
+| **Gear Keep** | The clock drives the platforms around two square tracks. Use the stops at the corners to charge a strike. |
+| **Star Fall** | Two crystals orbit the centre on opposite sides of an ellipse. Ride one across the stage to recover. |
+
+| Neon Rush | Tide Ruins |
+| --- | --- |
+| ![Bolt and Cinder](preview/neon-rush.png) | ![Lux and Kiko](preview/tide-ruins.png) |
+| **Dune Vault** | **Gear Keep** |
+| ![Moss and Toro](preview/dune-vault.png) | ![Inky and Pip](preview/gear-keep.png) |
+| **Star Fall** | **Stage select** |
+| ![Roxy and Vex](preview/star-fall.png) | ![All nine](preview/arenas.png) |
 
 | Sky Dock | Frost Peak |
 | --- | --- |
@@ -102,12 +118,17 @@ The score speeds up when either fighter is down to one life or the timer reaches
 | Frost Peak | Avalanche | Chiming lead and a rolling octave bass line. |
 | Ember Core | Redline | Distorted riffs, double kicks and a metallic snare. |
 | Moon Grove | Night Hunt | A reed melody over a galloping 6/8 rhythm. |
+| Neon Rush | Slipstream | Offbeat synth lines and a fast bass pulse. |
+| Tide Ruins | Undertow | A flute and bells trade phrases in 6/8. |
+| Dune Vault | Jackal Oath | Double reed and toms in A Phrygian dominant. |
+| Gear Keep | Escapement | Metallic ticks mark a 2+2+3 rhythm in 7/8. |
+| Star Fall | Nova Cascade | A rising fanfare with strings in E-flat major. |
 
 The SPC700 plays six music voices and reserves two for combat effects. The [score and instruments](tools/sound.cjs) are generated from source, including the drum samples.
 
 ## Build and verify.
 
-Both downloads contain the same 512 KiB NTSC LoROM for a standard SNES. The SFC is headerless. The SMC adds a 512-byte copier header. It uses no expansion chip or battery save. Arcade progress lasts until you quit or power off.
+Both downloads contain the same 1 MiB NTSC LoROM for a standard SNES. The SFC is headerless. The SMC adds a 512-byte copier header. It uses no expansion chip or battery save. Arcade progress lasts until you quit or power off.
 
 The build uses Make, 64tass, Node.js 18+ and ImageMagick 7 with the magick command. No npm dependencies are needed. From the repository root, run the following.
 
@@ -121,8 +142,8 @@ The reference build used 64tass 1.59.3120, Node.js 24.24.0 and ImageMagick 7.1.1
 
 | File | SHA-256 |
 | --- | --- |
-| MayhemMadness.sfc | `f41e5fbff873d2e793d2225865deaa3a29855b4a3d2e30a0c59d90a47db17b67` |
-| MayhemMadness.smc | `52f6ded44c5109ceb81a17b9ec834269690fcb21bee5db517103af761e1bcd8a` |
+| MayhemMadness.sfc | `5ec975292ed3625c03adc5b7a4d80aeb877b5d5194cbe0740c88acc8d6ef527f` |
+| MayhemMadness.smc | `9dd999f8c2d8d51b668f2ed4f15b57f472603386f0678f6124d6dc4af0b1452e` |
 
 To replay the Arcade Tour smoke test with a local Snes9x libretro core, run the following after building. Fighter ID 1 selects Bolt. The test reads the game state for steering and sends regular controller input.
 
@@ -138,9 +159,14 @@ The default run checks the animated intro and the full tour. Each skip test hold
 
 The [combat tests](tests/moves.c) set up specific positions in Versus, then drive both controllers. They check ordinary strikes, manual and automatic release, the charge meters, damage, attack windows, effect tiles, knockback, simultaneous hits, buffering, platform controls, guard breaks and parries across the roster.
 
+The [arena tests](tests/arenas.c) check all nine choices, wrapping, random selection and both ports. On moving stages the test places fighters above the ledges and compares the platform edges seen in the emulator with the physics for a full cycle. It also checks jumping, dropping, pauses, hitstop, restarting and Training.
+
 The [results menu tests](tests/results.c) play ten 2P rounds using only controller input. They recreate the Moss versus Vex matchup on Frost Peak and check immediate input from either port, shortcuts, stage selection and buttons held across a knockout.
 
 ```sh
+cc -std=c99 -O2 tests/arenas.c /absolute/path/snes9x_libretro.so -o build/arenas
+build/arenas MayhemMadness.smc
+build/arenas MayhemMadness.sfc
 cc -std=c99 -O2 tests/moves.c /absolute/path/snes9x_libretro.so -o build/moves
 build/moves MayhemMadness.smc
 build/moves MayhemMadness.sfc

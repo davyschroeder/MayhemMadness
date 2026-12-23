@@ -50,6 +50,12 @@ video_init:
     ldy #4096
     lda #9
     jsr to_vram
+    lda #$4800
+    sta $2116
+    ldx #$d600
+    ldy #4096
+    lda #9
+    jsr to_vram
     lda #$7000
     sta $2116
     ldx #$a200
@@ -98,6 +104,7 @@ scene:
     stz $420c
     rep #$20
     .al
+    jsr rail_scene
     stz $2116
     ldx #$8000
     ldy #$7800
@@ -182,6 +189,7 @@ use_palette:
 
 present:
     jsr ripple
+    jsr rail_present
     stz $2102
     stz $4304
     ldx #OAM
@@ -207,6 +215,10 @@ offset_ok:
     sta $210d
     xba
     sta $210d
+    xba
+    sta $210f
+    xba
+    sta $210f
     lda brightness
     cmp #15
     bcs fade_ok
@@ -266,7 +278,8 @@ clean_high:
     sta OAM+512
     rts
 
-; Each stage has 32 small run-length tables in bank $0b. Only BG1 moves.
+; 32 horizontal BG1 scroll tables per stage. Original arenas use $0b.
+; Each new arena keeps its tables at $e000 in its first BG2 art bank.
 ripple:
     sep #$20
     .as
@@ -277,11 +290,16 @@ ripple:
     cmp #4
     bcc steady
     cmp #8
-    bcs steady
-    lda shake
-    bne steady
-    lda #$0d02
-    sta $4310
+    bcc classic_strips
+    cmp #16
+    bcc steady
+    lda railBank
+    sta $4314
+    lda #$e0
+    bra strip_base
+classic_strips:
+    lda #11
+    sta $4314
     lda stage
     asl
     asl
@@ -289,7 +307,12 @@ ripple:
     asl
     asl
     ora #$80
+strip_base:
     sta $52
+    lda shake
+    bne steady
+    lda #$0d02
+    sta $4310
     lda ticks
     lsr
     lsr
@@ -299,8 +322,6 @@ ripple:
     sta $4312
     sep #$20
     .as
-    lda #11
-    sta $4314
     lda #2
     sta $420c
     rep #$20

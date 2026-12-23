@@ -181,7 +181,7 @@ for(int ii=0;ii<9;ii++){
   retry:
   TEST(R(0)==4);TEST(R(0x2e)==0);
   FRAME("-",130);
-  TEST(R(0)==5);TEST(R(10)==ii);TEST(R(6)==(ii%4)); TEST(R(0x100)==player&&R(0x102)==(player+1+ii)%10);
+  TEST(R(0)==5);TEST(R(10)==ii);TEST(R(6)==ii); TEST(R(0x100)==player&&R(0x102)==(player+1+ii)%10);
   TEST(R(0x11a)==3);
   seen|=1<<R(0x102);
   fprintf(stderr,"Round %d: vs. %d stage %d\n",ii+1,R(0x102),R(6));

@@ -72,7 +72,7 @@ audio_go:
 ; A = 1 menu, 2 Sky Dock, 3 win, 4 cursor, 5 confirm, 6 jump, 7 quick,
 ; 8 heavy, 9 special, 10 hit, 11 launch, 12 shield, 13 count, 14 fight.
 ; 15 Frost Peak, 16 Ember Core, 17 Moon Grove, 18 speed up the current theme.
-; 19 Invict Game Studio opening sting.
+; 19 Invict Game Studio opening sting. 20..24 are the five moving arenas.
 ; Toggling bit 7 allows consecutive instances of the same sound.
 .al
 audio_play:

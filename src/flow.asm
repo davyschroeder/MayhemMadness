@@ -202,7 +202,6 @@ tourstart:
 tourkind:
     sta kind+2
     lda roundno
-    and #3
     sta stage
     jmp startfight
 to_stage:
@@ -218,27 +217,61 @@ pickstage:
     bne startfight
     bit #btnX
     beq arena_normal
+    ; 252 of the 256 low-byte values divide evenly between nine choices.
     lda rng
-    and #3
-    sta stage
-    jmp tap
+    and #255
+    cmp #252
+    bcc roll_arena
+    lda rng
+    xba
+    and #255
+roll_arena:
+    cmp #9
+    bcc setstage
+    sbc #9
+    bra roll_arena
 arena_normal:
     bit #nav
     beq creturn
-    bit #(btnLft | btnRgt)
+    ldx stage
+    bit #btnRgt
+    bne arena_right
+    bit #btnLft
+    bne arena_left
+    bit #btnD
     beq arena_up
-    lda stage
-    eor #1
-    bra setstage
+    txa
+    clc
+    adc #3
+    bra arena_wrap
 arena_up:
-    lda stage
-    eor #2
+    txa
+    clc
+    adc #6
+arena_wrap:
+    cmp #9
+    bcc setstage
+    sbc #9
+    bra setstage
+arena_left:
+    lda left_cell,x
+    bra arena_column
+arena_right:
+    lda right_cell,x
+arena_column:
+    and #255
 setstage:
     sta stage
     jmp tap
+left_cell:  .byte 2,0,1,5,3,4,8,6,7
+right_cell: .byte 1,2,0,4,5,3,7,8,6,0
 
 startfight:
     lda stage
+    cmp #4
+    bcc first_four
+    adc #7              ; carry set, skip graphics and studio banks 8..15
+first_four:
     clc
     adc #4
     jsr scene
@@ -364,7 +397,7 @@ change_select:
     jsr audio_play
     jmp to_roster
 
-songlist: .word 2,15,16,17
+songlist: .word 2,15,16,17,20,21,22,23,24
 champ_enter:
     lda #10
     jsr scene

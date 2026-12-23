@@ -153,7 +153,7 @@ static void test(void) {
     tap(0,DOWN);
     tap(START,0);
     CHECK(get(STATE)==ARENAS);
-    tap(0,RIGHT);
+    tap(0,LEFT);
     CHECK(get(STAGE)==0);
     tap(0,RIGHT);
     CHECK(get(STAGE)==1);

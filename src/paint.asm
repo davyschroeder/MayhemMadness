@@ -76,6 +76,7 @@ numwrite:
     rts
 
 draw:
+    jsr rail_draw
     jsr clear_hud
     jsr blank_objects
     lda state
@@ -305,26 +306,46 @@ m9: .null "X SUN ARROW"
 
 darenas:
     #at 9,1,gold,"PICK THE STAGE"
-    #at 4,12,white,"SKY DOCK"
-    #at 18,12,white,"FROST PEAK"
-    #at 3,22,white,"EMBER CORE"
-    #at 18,22,white,"MOON GROVE"
-    #at 2,25,gold,"A FIGHT   X RANDOM   SEL BACK"
+    #at 2,25,gold,"A FIGHT   X RANDOM  SEL BACK"
     lda stage
     asl
-    tay
+    sta slot
+    ldy #0
+arena_label:
     ldx arena_pos,y
-    lda #gold+62
-    sta HUD,x
-    lda #gold+60
-    sta HUD+26,x
+    tya
+    asl
+    asl
+    cpy slot
+    beq arena_focus
+    ora #white+$100
+    bra arena_strip
+arena_focus:
+    pha
+    lda #gold+$190
+    sta HUD-322,x
+    ora #$4000
+    sta HUD-304,x
+    lda #gold+$190+$8000
+    sta HUD-66,x
+    ora #$4000
+    sta HUD-48,x
+    pla
+    clc
+    adc #gold+$148
+arena_strip:
+.for i:=0,i<8,i+=1
+    sta HUD+2*i,x
+    inc a
+.endfor
+    iny
+    iny
+    cpy #18
+    bcc arena_label
     rts
-arena_pos: .word 516,546,1156,1186
-stage_names: .word dock,peak,core,grove
-dock: .null " SKY DOCK "
-peak: .null "FROST PEAK"
-core: .null "EMBER CORE"
-grove: .null "MOON GROVE"
+arena_pos: .word 8*64+4,8*64+24,8*64+44,15*64+4,15*64+24,15*64+44
+           .word 22*64+4,22*64+24,22*64+44
+.include "../build/names.asm"
 
 dgame:
     lda state

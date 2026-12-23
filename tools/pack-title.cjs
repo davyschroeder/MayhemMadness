@@ -102,7 +102,7 @@ function selectBanks(banks) {
   return {total, seed};
 }
 let banks = [fit(tiles)];
-while (banks.length < 7) {
+while (banks.length < (process.argv[4] === '--reserve-bg2' ? 6 : 7)) {
   const {seed} = selectBanks(banks);
   if (!seed) break;
   let trial = [...banks, fit([seed])], minimum = Infinity;

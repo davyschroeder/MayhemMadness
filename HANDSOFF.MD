@@ -1,5 +1,23 @@
 # Mayhem Madness. Overdracht aan Claude.
 
+## 23 december 2026. Vijf bewegende arena’s.
+
+**Spel.** De eerste vier arena’s zijn behouden. Het [nieuwe keuzescherm](preview/arenas.png) heeft drie rijen van drie en loopt aan de randen door. In 2P Versus kan iedere speler kiezen. X kiest uit alle negen. Arcade Tour volgt de negen velden in leesvolgorde en behoudt het veld bij een herkansing. De hoofdvloer blijft op y=176. Alle tien vechters kunnen de bovenste platforms berijden, erdoor springen of met omlaag zakken.
+
+| ID | Arena | Beweging | Muziek en commando |
+| --- | --- | --- | --- |
+| 4 | [Neon Rush](preview/neon-rush.png) | Twee treinen passeren elkaar op verschillende hoogtes | Slipstream · 20 |
+| 5 | [Tide Ruins](preview/tide-ruins.png) | Tegengesteld bewegende liften | Undertow · 21 |
+| 6 | [Dune Vault](preview/dune-vault.png) | Poorten die naar het midden schuiven en aan de uiteinden wachten | Jackal Oath · 22 |
+| 7 | [Gear Keep](preview/gear-keep.png) | Twee vierkante banen met een stop op iedere hoek | Escapement · 23 |
+| 8 | [Star Fall](preview/star-fall.png) | Twee kristallen aan weerszijden van één ellips | Nova Cascade · 24 |
+
+**Fysica en beeld.** [tools/arenas.cjs](tools/arenas.cjs) genereert per arena één baan van 256 simulatiestappen voor beeld en botsingen. [src/arenas.asm](src/arenas.asm) bewaart de Q12.4-posities en fase op $0190–$01A1. Een landing vergelijkt de vorige voetpositie met de oude platformhoogte en de nieuwe met de huidige. Staande spelers krijgen eerst de verplaatsing van hun platform. Pauze, hitstop en uitslag stoppen de baan. De vijf PNG’s in art/stage4.png tot en met art/stage8.png zijn de landschappen. [tools/ledges.cjs](tools/ledges.cjs) tekent de vloeren en losse plateaus. Draai na wijzigingen aan het beeld of de startpositie eerst `node tools/menu.cjs` en daarna `make`.
+
+**Geheugen.** De LoROM is nu 1 MiB, met headerwaarde $0A. Banken 16–20 bevatten de vijf achtergronden. Bankparen 21/22 tot en met 29/30 bevatten per arena 64 verschoven versies van een platform. In de eerste bank van elk paar staan vanaf $E000 de HDMA-stroken. Bank 31 bevat de bewegingstabellen op $8000–$A7FF en vanaf $B000 het vervolg van de 30.199 bytes grote SPC700-image. De eerste $3800 bytes zitten in bank 0. De smalle menutekst zit nu in bank 9 op $D600. BG2 gebruikt palet 7 en VRAM-woordadressen $5000 voor de tegels en $5C00 voor de kaart. De schaduwkaart gebruikt WRAM $1000–$17FF. In VBlank gaan per beeld 4.704 bytes naar OAM en VRAM inclusief de interface. De platforms kosten geen extra sprites. `endcode` staat op $ED83.
+
+**Getest.** Beide ROM’s doorliepen [de arenatest](tests/arenas.c) in Snes9x 1.63. Per formaat klopten de zichtbare bovenranden in 2.560 controles over vijf volledige cycli. Arcade Tour, het uitslagmenu en de gevechtsproeven slaagden. Bij 420 beelden per nieuwe arena waren beeld en stereo-audio tussen SFC en SMC gelijk. [16.200 CPU-duels](BALANCE.md) gaven winstpercentages van 46,0 tot 54,3 procent. De eerste 7.200 duels hadden dezelfde uitkomst als voorheen. Test vooral de kruising van de twee banen op echte NTSC-hardware en controleer PAL-timing. De eerdere notities hieronder beschrijven oudere builds.
+
 ## 22 december 2026. Uitslagmenu voor beide spelers en Power Strike.
 
 **Probleem uit de foto.** De vorige ROM negeerde op het uitslagscherm alle invoer van speler twee en de eerste 42 frames van speler één. Dit is gereproduceerd met Moss tegen Vex op Frost Peak. Het [nieuwe menu](preview/results.png) reageert direct op een nieuwe druk. Een knop die tijdens de knock-out al vastzat moet je eerst loslaten. In 2P Versus kan iedere speler met omhoog en omlaag kiezen en met A of Start bevestigen. X opent de vechterkeuze en Select gaat naar het titelscherm. Beide controllers werken ook op het arenascherm. Arcade slaat de arenakeuze over en behoudt de opties voor opnieuw proberen, de volgende ronde en de trofee. De pauzeknop tijdens het gevecht blijft op controller één.

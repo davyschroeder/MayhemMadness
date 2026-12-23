@@ -93,7 +93,7 @@ The simulation counts the input frame as zero. A quick strike can hit on frames 
 
 Guard starts with 60 energy and costs one per held frame. During the first four frames, a block costs no additional energy and has little pushback. A later block costs twice the incoming damage. If that empties the meter, the defender is stunned for 23 frames and cannot guard for 58 frames. Simply holding until empty locks guard for 45 frames. Free movement recharges the meter.
 
-The main floor spans pixels 28 through 227 at height 176. The upper platforms can be crossed from below. A fighter loses a life past the horizontal blast limits, above the ceiling or below the screen. A surviving fighter returns after 46 simulation frames with 85 frames of protection. Attacking ends that protection early. Training keeps all three lives and disables the clock.
+The main floor spans pixels 28 through 227 at height 176. The upper platforms can be crossed from below. In the five arenas starting with Neon Rush, both upper platforms move. A rider keeps their position relative to the ledge, including while guarding or charging. Jump to leave it or tap Down to drop. A pause or the brief freeze on impact stops both platforms. The countdown and a Training reset return them to their starting positions. A fighter loses a life past the horizontal blast limits, above the ceiling or below the screen. A surviving fighter returns after 46 simulation frames with 85 frames of protection. Attacking ends that protection early. Training keeps all three lives and disables the clock.
 
 ## Implementation notes.
 

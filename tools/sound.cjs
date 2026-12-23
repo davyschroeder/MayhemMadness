@@ -59,7 +59,7 @@ emit(0x28,0x7f,0x5d);                       // mask strobe and transfer to X
 emit(0x68,18); branch(0xd0,'selectCue');
 copy(period,normalPeriod); emit(0x8b,period); jump('clock');
 mark('selectCue');
-emit(0x68,20); branch(0xb0,'clock');
+emit(0x68,25); branch(0xb0,'clock');
 emit(0x68,15); branch(0xb0,'playMusic');
 emit(0x68,4); branch(0xb0,'playfx');
 mark('playMusic');
@@ -119,7 +119,12 @@ const patches = {
   frost:   [25,0xcf,0x95,12,11,16,17,18,4,5,8],
   ember:   [26,0xbf,0x76,23,24,16,21,18,4,5,8],
   grove:   [27,0xaf,0x77,12, 8,16,17,18,4,5,8],
-  invict:  [22,0xbf,0x8f,24,25,16,17,18,4,5,8]
+  invict:  [22,0xbf,0x8f,24,25,16,17,18,4,5,8],
+  neon:    [29,0xcf,0x55,23, 9,16,21,18,4,5,8],
+  tide:    [30,0xaf,0x93,12,25,16,17,18,4,5,8],
+  dune:    [31,0xbf,0x75,23,27,16,17,18,4,5,8],
+  gear:    [32,0xdf,0x55,23,24,16,21,18,4,5,8],
+  star:    [33,0xaf,0x78,12,11,16,17,18,4,5,8]
 };
 mark('patch');
 [0x04,0x05,0x06,0x14,0x24,0x34,0x44,0x54,0x33,0x43,0x53].forEach((reg,i)=>{
@@ -189,14 +194,15 @@ mark('settings');
 mark('endSettings');
 while(pc()%256) emit(0);
 mark('directory');
-for(let i=0;i<29;i++)emit(...address('sample'+i),...address('sample'+i));
+for(let i=0;i<34;i++)emit(...address('sample'+i),...address('sample'+i));
 const pitches = Array.from({length:97},(_,i)=>Math.min(16383,Math.round(4096*440/1000*2**((i+23-69)/12))));
 mark('pitchLow'); emit(...pitches.map(p=>p&255));
 mark('pitchHigh'); emit(...pitches.map(p=>p>>8));
 mark('drumPitchTable'); emit(5,7,5,4);
-mark('tempos'); emit(0,11,12,11,...Array(11).fill(0),13,10,12,0,10);
+mark('tempos'); emit(0,11,12,11,...Array(11).fill(0),13,10,12,0,10,11,11,13,12,12);
 // Command 18 adjusts the current tempo before cue lookup. Its unused slot aliases mute.
-const cues = ['mute','menu','battle','victory','cursor','accept','jump','punch','heavy','special','hit','launch','shield','beep','fight','frost','ember','grove','mute','invict'];
+const cues = ['mute','menu','battle','victory','cursor','accept','jump','punch','heavy','special','hit','launch','shield','beep','fight','frost','ember','grove','mute','invict',
+  'neon','tide','dune','gear','star'];
 patches.default.forEach((v,i)=>{
   mark('patch'+i);
   emit(...cues.map(c=>(patches[c]||patches.default)[i]));
@@ -214,7 +220,8 @@ function note(n){
 }
 const chord = { Em:['E2',3,7], C:['C2',4,7], G:['G2',4,7], D:['D2',4,7], B:['B1',4,7],
   Am:['A1',3,7], F:['F2',4,7], Dm:['D2',3,7], A:['A1',4,7], Bb:['a1',4,7],
-  Bm:['B1',3,7], Fsm:['f2',3,7], Fs:['f2',4,7], E:['E2',4,7], Gm:['G2',3,7] };
+  Bm:['B1',3,7], Fsm:['f2',3,7], Fs:['f2',4,7], E:['E2',4,7], Gm:['G2',3,7],
+  Cs:['c2',4,7], Cm:['C2',3,7], Ab:['g1',4,7], Eb:['d2',4,7], Fm:['F2',3,7] };
 // The fourth byte of each step packs percussion triggers and kit choices.
 // x = kick + crash, C = crash, H/t/T = high/middle/low tom, S = snare + hat.
 const hits={'.':0,k:8,K:40,h:32,s:16,S:48,x:44,C:36,H:17,t:18,T:19};
@@ -236,6 +243,26 @@ const grooves={
   grove:[
     ['R.. FR. O.R F.T','.TF .OF .TH .FO','K.h k.h S.h khh'],
     ['R.F OR. R.. .FO','.FT .OH .FO .TF','Khk h.h S.h .Kh']
+  ],
+  neon:[
+    ['R.O. R.FO R.O. R.F.','.T.F .O.H .O.F .O.H','K.h. Skh. K.h. Skh.'],
+    ['R.O. R.OF .O.R R..O','.F.H .O.F .P.H .O.F','K.hK S.h. K.kh S.Kh']
+  ],
+  tide:[
+    ['R.. O.F R.. .FO','.TF O.H .FO H.F','K.. hhK S.h .kH'],
+    ['R.. F.R O.R F.O','.HF T.F .TO P.O','K.h .H. Skh k.h']
+  ],
+  dune:[
+    ['R..R .F.. OR.. F.R.','R.F. ..O. T..F .O.T','K.k. s.H. Kh.t S..T'],
+    ['R.F. .OR. R.F. O..F','O..F .T.F ..O. F.T.','K.Hk S..t .K.h S.T.']
+  ],
+  gear:[
+    ['R.RF R.RO R.FR .O','R..F .R.F O..R .F','K.hk S.h. K.hK S.'],
+    ['R..R O..F R.R. FO','O.F. R.FR R..O .F','K.K. S.kh K.kh SH']
+  ],
+  star:[
+    ['R..F O..R .FO. R..F','R.TF O.H. P.HO F.T.','K.h. S.K. k.Kh S.hk'],
+    ['R.O. F.R. O..F .R.O','O..H .O.F T.F. O.HP','K.kh S.h. K.hk S.K.']
   ]
 };
 const lowBreak=['R... ..O. R..F ....','R... T... F... .OT.','K... h.k. S... h.k.'];
@@ -247,7 +274,7 @@ const fills=['sHtt','s.ss HHtT','H.tT','ssHHTT.k'];
 const nightFills=['Htt','ssHtT.','htT','sHHttT'];
 function score(name,lines){
   mark(name);
-  const six=name==='grove', width=six?12:16;
+  const six=name==='grove'||name==='tide', width=six?12:name==='gear'?14:16;
   const bars=name==='victory'?2:32;
   if(lines.length!==bars) throw Error('Bar count '+name);
   lines.forEach(([harmony,melody],bar)=>{
@@ -258,14 +285,19 @@ function score(name,lines){
     for(const n of lead) if(n) leadNotes.add(n);
     let groove=grooves[name]?.[bar%2];
     // Pull back to half-time, then bring back the full kit in four-bar stages.
-    if(bar>=16 && bar<20) groove=six?nightBreak:lowBreak;
-    if(bar>=20 && bar<24) groove=six?nightRun:buildUp;
-    if(bar>=24 && bar%2===0) groove=six?nightRun:finale;
+    if(name==='gear'){
+      if(bar>=16 && bar<20) groove=['R... F... O..R ..','T... .O.. F..T ..','K..H ..t. S..H T.'];
+      if(bar>=20 && bar%2===0) groove=['R.RR R.RO R.FR FO','R.R. F.T. O.FO .H','K.kh S.hk K.kh Sk'];
+    } else {
+      if(bar>=16 && bar<20) groove=six?nightBreak:lowBreak;
+      if(bar>=20 && bar<24) groove=six?nightRun:buildUp;
+      if(bar>=24 && bar%2===0) groove=six?nightRun:finale;
+    }
     if(name==='victory') groove=bar===0?
       ['R.R. F.O. R..O ..F.','R.T. F.O. ..H. F.T.','x.H. t.T. K.h. ssHt']:
       ['R... ..O. .... ....','T... ..H. .... ....','K... ..x. .... ....'];
     const [bass,counter,beat]=groove;
-    const low=part(bass,0), high=part(counter,['battle','ember'].includes(name)?12:24);
+    const low=part(bass,0), high=part(counter,['battle','ember','gear'].includes(name)?12:24);
     const drums=parseBeat(beat);
     if([lead,low,high,drums].some(row=>row.length!==width||row.some(n=>!Number.isInteger(n))))
       throw Error('Bad pattern '+name+' bar '+(bar+1));
@@ -518,6 +550,205 @@ score('grove',[
   ['E',   'B5 . . g5 . . E5 . D5 B4 g4 E4'],
 ]);
 
+// Neon Rush. Slipstream in F sharp minor. The offbeat synth answers the
+// three-note train whistle. Eight-bar sections climb before the tunnel break.
+score('neon',[
+  ['Fsm','f4 . A4 .   . c5 . E5   . . c5 .   . B4 A4 .'],
+  ['D',  'f4 . A4 .   . D5 . E5   . . f5 .   E5 D5 . .'],
+  ['A',  'E4 . A4 .   . c5 . E5   . . c5 .   . B4 A4 .'],
+  ['E',  'g4 . . B4   . . E5 .   B4 . g4 .   . E4 g4 .'],
+  ['Fsm','f4 . A4 .   . c5 . E5   . . c5 .   . B4 A4 .'],
+  ['D',  'A4 . . f5   . E5 D5 .   A4 . D5 .   . f5 . .'],
+  ['Bm', 'B4 . D5 .   . f5 . A5   . . f5 .   . E5 D5 .'],
+  ['Cs', 'c5 . . .   g4 . f4 .   F4 . g4 .   c5 . . .'],
+
+  ['D',  'f5 . . .   . D5 . A4   . D5 E5 .   f5 . E5 .'],
+  ['E',  'g5 . . .   . E5 . B4   . E5 f5 .   g5 . E5 .'],
+  ['Fsm','A5 . . .   . . g5 .   f5 . . E5   . . c5 .'],
+  ['A',  'E5 . c5 .   . A4 . E4   . . . .   . E4 A4 .'],
+  ['D',  'D5 . f5 .   . A5 . .   . f5 E5 .   . D5 . .'],
+  ['E',  'B4 . E5 .   . g5 . .   . E5 D5 .   . B4 . .'],
+  ['Bm', 'D5 B4 . D5   f5 . A5 .   f5 E5 . D5   . B4 . .'],
+  ['Cs', 'g4 . c5 .   F5 . . .   . . . .   . . . .'],
+
+  ['Fsm','f4 . . .   . . . .   . c4 . .   . . E4 .'],
+  ['E',  'g4 . . .   . . . .   . B4 . .   . . . .'],
+  ['D',  'A4 . . .   . . f4 .   . D4 . .   . A3 . .'],
+  ['Cs', 'c4 . . .   . . F4 .   g4 . . .   . . . .'],
+  ['Bm', 'B3 . . D4   . . f4 .   B4 . . D5   . . B4 .'],
+  ['D',  'D4 . . f4   . . A4 .   D5 . . f5   . . D5 .'],
+  ['E',  'E4 . . g4   . . B4 .   E5 . . g5   . . E5 .'],
+  ['Cs', 'c5 . g4 .   c5 . F5 .   g5 . . .   . . . .'],
+
+  ['Fsm','f5 . A5 .   . g5 . E5   . . c5 .   . B4 A4 .'],
+  ['D',  'f4 . A4 .   . D5 . E5   . . f5 .   E5 D5 . .'],
+  ['A',  'A4 . c5 .   . E5 . A5   . . E5 .   . c5 B4 .'],
+  ['E',  'g4 . . B4   . . E5 .   B4 . g4 .   . E4 g4 .'],
+  ['Bm', 'f5 . . .   D5 . . B4   . f4 . .   B4 . D5 .'],
+  ['D',  'A5 . . .   f5 . . D5   . A4 . .   D5 . f5 .'],
+  ['E',  'g5 . f5 E5   . B4 . E5   . B4 g4 .   B4 . . .'],
+  ['Cs', 'c5 . . g4   . . F4 .   c4 . . .   . . . .']
+]);
+
+// Tide Ruins. Undertow, D Dorian. Two waves of six pulses rise on the flute
+// and break over a bell ostinato. A major turns the phrase back to D minor.
+score('tide',[
+  ['Dm','D4 . A4   . C5 D5   F5 . E5   D5 . .'],
+  ['G', 'B4 . G4   . D4 .   G4 A4 B4   . . .'],
+  ['C', 'C5 . G4   . E4 G4   C5 . E5   D5 C5 .'],
+  ['Am','A4 . .   . E4 .   G4 . A4   C5 . A4'],
+  ['Dm','D4 . A4   . C5 D5   F5 . E5   D5 . .'],
+  ['G', 'G5 . .   F5 E5 D5   B4 . G4   . . .'],
+  ['Em','E4 . B4   . D5 E5   G5 . E5   D5 B4 .'],
+  ['A', 'c5 . .   E5 . .   A4 . .   . . .'],
+
+  ['F', 'A4 . C5   F5 . .   . E5 D5   C5 . A4'],
+  ['C', 'G4 . C5   E5 . .   . D5 C5   G4 . E4'],
+  ['G', 'D4 . G4   B4 . .   . C5 D5   G5 . D5'],
+  ['Dm','F5 . .   . E5 .   D5 . .   . . .'],
+  ['F', 'A4 . C5   F5 . .   . E5 D5   C5 . A4'],
+  ['G', 'B4 . D5   G5 . .   . F5 E5   D5 . B4'],
+  ['Em','G4 . B4   E5 . G5   E5 . D5   B4 . G4'],
+  ['A', 'A4 . .   c5 . .   E5 . .   . . .'],
+
+  ['Dm','D4 . .   . . .   A4 . .   . . .'],
+  ['C', 'G4 . .   . E4 .   . . .   C4 . .'],
+  ['G', 'B3 . .   . . .   B4 . .   . A4 .'],
+  ['Dm','F4 . .   E4 . .   D4 . .   . . .'],
+  ['F', 'C4 F4 A4   C5 . .   F4 A4 C5   F5 . .'],
+  ['G', 'D4 G4 B4   D5 . .   G4 B4 D5   G5 . .'],
+  ['Em','E4 G4 B4   E5 . .   B4 D5 E5   G5 . E5'],
+  ['A', 'A5 . .   E5 c5 A4   . . .   . . .'],
+
+  ['Dm','D5 . A4   . C5 D5   F5 . E5   D5 . .'],
+  ['G', 'B4 . G4   . D4 .   G4 A4 B4   . . .'],
+  ['C', 'C5 . G4   . E4 G4   C5 . E5   G5 E5 .'],
+  ['Am','A5 . .   . G5 .   E5 . .   C5 . .'],
+  ['Dm','F5 . D5   . C5 D5   A4 . C5   D5 . F5'],
+  ['G', 'G5 . D5   . B4 D5   G4 . B4   D5 . G5'],
+  ['Em','E5 D5 B4   G4 . .   E4 . G4   B4 . E5'],
+  ['A', 'c5 . .   A4 . .   E4 . .   . . .']
+]);
+// Dune Vault. Jackal Oath, A Phrygian dominant. The Bb to C# leap cuts
+// through the toms, with a much lower call in the central four bars.
+score('dune',[
+  ['A',  'A4 . a4 c5   . . A4 .   E5 . D5 .   c5 a4 A4 .'],
+  ['Bb', 'a4 . . F4   . . a4 .   D5 . . C5   a4 . . .'],
+  ['A',  'A4 . a4 c5   . . A4 .   G5 . F5 .   E5 D5 c5 .'],
+  ['Dm', 'D5 . . A4   D5 . F5 .   . . E5 .   D5 . . .'],
+  ['A',  'A4 . a4 c5   . . A4 .   E5 . D5 .   c5 a4 A4 .'],
+  ['Bb', 'a4 . D5 .   . F5 . .   D5 . . a4   F4 . . .'],
+  ['Gm', 'G4 . a4 D5   . . G5 .   F5 . D5 .   a4 . . .'],
+  ['A',  'c5 . . .   a4 A4 . .   E4 . . .   . . . .'],
+
+  ['Dm', 'F5 . . .   E5 D5 . A4   . . D5 .   . F5 E5 .'],
+  ['C',  'G5 . . .   E5 C5 . G4   . . C5 .   . E5 D5 .'],
+  ['Bb', 'F5 . . .   D5 a4 . F4   . . a4 .   D5 F5 D5 .'],
+  ['A',  'E5 . c5 .   . a4 A4 .   . . . .   G4 A4 a4 .'],
+  ['Dm', 'A5 . . .   G5 F5 . D5   . . F5 .   . A5 G5 .'],
+  ['C',  'E5 . . .   G5 E5 . C5   . . E5 .   . G5 F5 .'],
+  ['Bb', 'D5 . . F5   D5 . a4 .   . F4 a4 .   D5 . . .'],
+  ['A',  'c5 . a4 A4   . . E4 .   A4 . . .   . . . .'],
+
+  ['A',  'A3 . . .   . . a3 .   c4 . . .   . . A3 .'],
+  ['Bb', 'a3 . . .   . . . .   F4 . . .   D4 . . .'],
+  ['Dm', 'A4 . . .   . . D4 .   F4 . . .   . . E4 .'],
+  ['A',  'c4 . . .   E4 . . .   A4 . . .   . . . .'],
+  ['Gm', 'G4 . D4 G4   . a4 . D5   G5 . F5 .   D5 . a4 .'],
+  ['Dm', 'A4 . F4 A4   . D5 . F5   A5 . G5 .   F5 . D5 .'],
+  ['Bb', 'a4 . F4 a4   . D5 . F5   a5 . A5 .   F5 . D5 .'],
+  ['A',  'E5 D5 c5 .   a4 . A4 .   . . . .   . . . .'],
+
+  ['A',  'A5 . a5 A5   . . E5 .   c5 . D5 .   E5 D5 c5 .'],
+  ['Bb', 'a4 . . F4   . . a4 .   D5 . . F5   a5 . . .'],
+  ['A',  'A5 . G5 F5   . . E5 .   G5 . F5 .   E5 D5 c5 .'],
+  ['Dm', 'D5 . . A4   D5 . F5 .   . . E5 .   D5 . . .'],
+  ['Gm', 'G4 . a4 D5   . . G5 .   F5 . D5 .   a4 . D5 .'],
+  ['F',  'A4 . C5 F5   . . A5 .   G5 . F5 .   C5 . F5 .'],
+  ['Bb', 'D5 . F5 a5   . A5 G5 .   F5 . D5 .   a4 . . .'],
+  ['A',  'c5 . . a4   A4 . . E4   A3 . . .   . . . .']
+]);
+
+// Gear Keep. Escapement, C minor. Seven eighths grouped 2+2+3.
+// The short final backbeat tips each measure into the next.
+score('gear',[
+  ['Cm','C5 . G4 C5  . d5 . G4  C5 . D5 d5 . .'],
+  ['Ab','g4 . d4 g4  . C5 . d4  g4 . a4 C5 . .'],
+  ['Eb','d5 . a4 d5  . G5 . a4  d5 . F5 G5 . .'],
+  ['G', 'B4 . D5 .   G5 . F5 .  D5 . B4 . . .'],
+  ['Cm','C5 . G4 C5  . d5 . G4  C5 . D5 d5 . .'],
+  ['Fm','F5 . C5 F5  . g5 . C5  F5 . d5 C5 . .'],
+  ['Ab','g4 . C5 .   . d5 G5 .  g5 . G5 F5 d5 .'],
+  ['G', 'D5 . . B4   . G4 . .   . . . G4 B4 .'],
+
+  ['Eb','G5 . . .   . d5 F5 .  G5 . . F5 d5 .'],
+  ['Bb','F5 . . .   . D5 d5 .  F5 . . d5 D5 .'],
+  ['Fm','g4 . C5 .  . F5 . .   g5 . G5 F5 C5 .'],
+  ['Cm','d5 . . .   . D5 . .   C5 . G4 . . .'],
+  ['Ab','C5 . . .   . d5 F5 .  g5 . . G5 F5 .'],
+  ['Eb','G5 . . .   . d5 F5 .  G5 . . F5 d5 .'],
+  ['Fm','F4 g4 C5 .  F5 . . C5  F5 . g5 G5 F5 .'],
+  ['G', 'D5 . B4 .  G4 . D4 .  . . . . . .'],
+
+  ['Cm','C4 . . .  . . . .  G4 . . . . .'],
+  ['Ab','g4 . . .  . . . .  d4 . . . . .'],
+  ['Fm','F4 . . .  . . . .  g4 . . . . .'],
+  ['G', 'G4 . . .  B4 . . .  D5 . . . . .'],
+  ['Cm','C4 . G4 .  d4 . C5 .  G4 . d5 . C5 .'],
+  ['Fm','F4 . C5 .  g4 . F5 .  C5 . g5 . F5 .'],
+  ['Ab','g4 . d5 .  C5 . g5 .  d5 . a5 . g5 .'],
+  ['G', 'G5 . D5 .  B4 . G4 .  . . . . . .'],
+
+  ['Cm','C5 . G4 C5  . d5 . G4  C5 . D5 d5 . .'],
+  ['Ab','g4 . d4 g4  . C5 . d4  g4 . a4 C5 . .'],
+  ['Eb','d5 . a4 d5  . G5 . a4  d5 . F5 G5 . .'],
+  ['G', 'B4 . D5 .   G5 . F5 .  D5 . B4 . . .'],
+  ['Fm','F5 g5 F5 .  C5 . g4 .  F4 . g4 C5 F5 .'],
+  ['Ab','g5 . d5 .   C5 . g4 .  C5 . d5 F5 g5 .'],
+  ['Bb','a5 . F5 .   D5 . a4 .  D5 . F5 g5 F5 .'],
+  ['G', 'G5 . . D5   . . B4 .  G4 . . . . .']
+]);
+
+// Star Fall. Nova Cascade in E flat major. A wide, rising fanfare, then
+// a freefall in thirds and a final long flight over the walking bass.
+score('star',[
+  ['Eb','d4 . a4 .   . G5 . .   . F5 . d5   . . a4 .'],
+  ['Bb','D5 . . .   . F5 . a5   . . A5 .   F5 . . .'],
+  ['Cm','G5 . . d5   . . C5 .   . G4 C5 .   D5 . d5 .'],
+  ['Ab','C5 . . .   . g4 . .   d5 . . F5   . . G5 .'],
+  ['Eb','d4 . a4 .   . G5 . .   . F5 . d5   . . a4 .'],
+  ['Gm','D5 . . .   . G5 . a5   . . A5 .   G5 . . .'],
+  ['Ab','g5 . G5 .   d5 . C5 .   g4 . C5 .   d5 . g5 .'],
+  ['Bb','F5 . . .   D5 . . .   a4 . . .   . . . .'],
+
+  ['Cm','C5 . d5 G5   . . . d5   . C5 . G4   . a4 C5 .'],
+  ['Gm','D5 . a4 .   . G4 . .   D4 . G4 .   . a4 . .'],
+  ['Ab','C5 . d5 g5   . . . d5   . C5 . g4   . a4 C5 .'],
+  ['Eb','G4 . a4 .   . d5 . .   G5 . . .   . F5 d5 .'],
+  ['Fm','F5 . . g5   . . C5 .   F5 . . g4   . C5 . .'],
+  ['Cm','G5 . . d5   . . C5 .   G4 . C5 .   d5 . G5 .'],
+  ['Ab','g5 . d5 .   C5 . g4 .   C5 . d5 .   . F5 G5 .'],
+  ['Bb','a5 . . .   . . F5 .   . . . .   . . . .'],
+
+  ['Ab','g4 . . .   . . d5 .   . . . .   C5 . . .'],
+  ['Bb','a4 . . .   . . F5 .   . . . .   D5 . . .'],
+  ['Gm','G4 . . .   . . D5 .   . . . .   a4 . . .'],
+  ['Cm','C5 . . .   . . . .   . . G4 .   . . . .'],
+  ['Fm','F4 . g4 .   C5 . d5 .   F5 . . .   . C5 . .'],
+  ['Gm','G4 . a4 .   D5 . F5 .   G5 . . .   . D5 . .'],
+  ['Ab','g4 . C5 .   d5 . G5 .   g5 . . .   . d5 . .'],
+  ['Bb','F5 . D5 .   F5 . a5 .   . . . .   . . . .'],
+
+  ['Eb','d4 . a4 .   . G5 . .   . F5 . d5   . . a4 .'],
+  ['Bb','D5 . . .   . F5 . a5   . . A5 .   F5 . . .'],
+  ['Cm','G5 . . d5   . . C5 .   . G4 C5 .   D5 . d5 .'],
+  ['Ab','C5 . . .   . g4 . .   d5 . . F5   . . G5 .'],
+  ['Fm','g5 . F5 .   . C5 g4 .   . C5 . F5   G5 . g5 .'],
+  ['Gm','a5 . G5 .   . D5 a4 .   . D5 . G5   A5 . a5 .'],
+  ['Ab','g5 . G5 F5   d5 . C5 .   g4 . d4 .   C4 . g3 .'],
+  ['Bb','D4 . F4 .   a4 . . .   . . . .   . . . .']
+]);
+
 // Victory fanfare.
 score('victory',[
   ['D',   'D4 . f4 . A4 . D5 . . . f5 . E5 . D5 .'],
@@ -670,6 +901,14 @@ sample(27,2,i=>.74*sin(i)+.27*sin(i,2)+.20*sin(i,3)-.105*sin(i,5));
 // Title lead. A saturated pulse with a brighter pick edge over the power chords.
 sample(28,2,i=>.78*Math.tanh(2.42*sin(i)+.9*sin(i,2)+.55*sin(i,4)+.43*sin(i,5)+.22*sin(i,7)));
 
+// The moving stages have their own BRR leads. Each wave is a whole 32-sample cycle.
+// Neon pulse, hollow flute, double reed, struck tine and a sustained string stack.
+sample(29,2,i=>.78*Math.tanh(1.38*sin(i)-.61*sin(i,2)+.32*sin(i,4)+.24*sin(i,7)));
+sample(30,2,i=>.81*sin(i)+.23*sin(i,3)-.08*sin(i,4)+.07*sin(i,7));
+sample(31,2,i=>.73*Math.tanh(1.29*sin(i)+.67*sin(i,2)+.57*sin(i,3)+.21*sin(i,6)));
+sample(32,2,i=>.71*sin(i)+.14*sin(i,2)-.18*sin(i,4)+.14*sin(i,7)+.09*sin(i,9));
+sample(33,2,i=>.79*Math.tanh(1.34*sin(i)+.46*sin(i,2)+.28*sin(i,3)+.26*sin(i,4)+.19*sin(i,5)));
+
 for(const [offset,key] of refs){
   const name=key.slice(1),value=labels.get(name);
   if(value===undefined)throw Error('Label missing '+key);
@@ -677,6 +916,7 @@ for(const [offset,key] of refs){
   if(key[0]==='~' && (delta< -128 || delta>127))throw Error('Short branch overflow '+name);
   data[offset]=({'<':value,'>':value>>8,'~':delta,'#':labels.get('endSettings')-value})[key[0]]&255;
 }
-if(data.length>21400)throw Error('Audio budget exceeded');
+// Keep a 512-byte guard below the $8000 echo line after loading at $0200.
+if(data.length>0x7c00)throw Error('Audio budget exceeded: '+data.length);
 fs.writeFileSync(path.resolve(__dirname,'../assets/audio.bin'),Buffer.from(data));
 console.log('SPC700 image: '+data.length+' bytes');

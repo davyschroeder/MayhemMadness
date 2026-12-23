@@ -53,21 +53,52 @@ for(let ch=1;ch<=31;ch++){
    }
  }
 }
+// Nine centred, six-pixel-wide captions. Each fits an eight-tile strip,
+// with a second set in reverse video for the selected thumbnail.
+const labels=['SKY DOCK','FROST PEAK','EMBER CORE','MOON GROVE','NEON RUSH','TIDE RUINS','DUNE VAULT','GEAR KEEP','STAR FALL'];
+const captions=Buffer.alloc(4096);
+function captionPixel(tile,x,y,color){
+ const i=16*(tile+(x>>3))+2*y;
+ if(color&1)captions[i]|=128>>(x&7);
+ if(color&2)captions[i+1]|=128>>(x&7);
+}
+labels.forEach((name,i)=>{
+ const start=32-3*name.length;
+ for(let y=0;y<8;y++)for(let x=0;x<64;x++){
+  const u=x-start, ch=name[Math.floor(u/6)];
+  const lit=u>=0&&u%6<5&&((glyphs[ch]?.[y]||0)&(16>>(u%6)));
+  captionPixel(i*8,x,y,lit?(y<5?3:2):1);
+  captionPixel(72+i*8,x,y,lit?1:y<6?3:2);
+ }
+});
+// One bright bracket, flipped into all four corners by the tilemap.
+for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+ const d=Math.min(x,y);
+ captionPixel(144,x,y,d<2?3:d===2?2:d===3?1:0);
+}
 const ui=Buffer.alloc(32);
 [0xf4f8ff,0xffdb44,0xff7860,0x52eeff].forEach((col,i)=>{
  [0,0x090d27, [0xb7cbea,0xff9918,0xff3848,0x25baff][i],col].forEach((n,j)=>ui.writeUInt16LE(pack(n),i*8+j*2));
 });
 fs.mkdirSync('build',{recursive:true});
 cp.execFileSync('magick',['art/title.png','-filter','Lanczos','-resize','256x224!','-unsharp','0x0.65+0.65+0.012','-strip','PNG24:build/title.png']);
-for(const [i,bg] of ['title','roster','venues','stage0','stage1','stage2','stage3','champion'].entries()){
- const dir='build/'+bg;
- cp.execFileSync(process.execPath,['tools/pack-title.cjs',(i?'art/':'build/')+bg+'.png',dir],{stdio:'inherit'});
+const arenas=require('./arenas.cjs');
+arenas.motion();
+const ids=labels.map((_,i)=>'arena_name_'+i);
+fs.writeFileSync('build/names.asm',['stage_names: .word '+ids.join(','),
+ ...labels.map((name,i)=>ids[i]+': .null "'+name.padStart(5+Math.floor(name.length/2)).padEnd(10)+'"')
+].join('\n')+'\n');
+const scenes=['title','roster','venues','stage0','stage1','stage2','stage3','champion','stage4','stage5','stage6','stage7','stage8'];
+for(const [i,bg] of scenes.entries()){
+ const dir='build/'+bg, moving=i>=8, bank=Buffer.alloc(32768);
+ if(moving)arenas.graphics(i-4,bank);
+ cp.execFileSync(process.execPath,['tools/pack-title.cjs',(i&&!moving?'art/':'build/')+bg+'.png',dir,...(moving?['--reserve-bg2']:[])],{stdio:'inherit'});
  const read=ext=>load(dir+'/title.'+ext);
- const bank=Buffer.alloc(32768),pal=read('pal'),map=read('map'),chr=read('chr');
+ const pal=read('pal'),map=read('map'),chr=read('chr');
  if(chr.length>28672)throw Error('BG1 overflow');
  for(let p=0;p<2048;p+=2)map.writeUInt16LE(map.readUInt16LE(p)+1024,p);
- chr.copy(bank);map.copy(bank,0x7000);ui.copy(bank,0x7800);pal.copy(bank,0x7800,0,2);pal.copy(bank,0x7820,0,224);
- out('bg'+(i===7?10:i+1)+'.bin',bank);
+ chr.copy(bank);map.copy(bank,0x7000);ui.copy(bank,0x7800);pal.copy(bank,0x7800,0,2);pal.copy(bank,0x7820,0,moving?192:224);
+ out('bg'+(moving?i+8:i===7?10:i+1)+'.bin',bank);
 }
 const obj=Buffer.alloc(8192), pal=Buffer.alloc(192);
 const colors=[0xff6039,0x48ceff,0xff3880,0x89e827,0xb16eff,0xffcd38];
@@ -114,6 +145,13 @@ function fx(tile,top,rows,mirror=false) {
    }
  });
 }
+// A rain streak, a bubble, blowing sand, a brass spark and a comet.
+// They use the existing 20 small OAM slots, behind the fighters.
+fx(160,0,['.....7','.....7','....7','....2','....2','...6']);
+fx(161,1,['...22','..3..7','..6..7','...27']);
+fx(162,3,['.5224','....5']);
+fx(163,2,['...5','..542','...2']);
+fx(164,0,['......7','.....7','....7','...2','..6','.3']);
 // Charge release. The fist enters from the left under two lightning forks.
 fx(64, 0, [
  '........72..........2',
@@ -367,4 +405,5 @@ for(let i=0;i<colors2.length;i+=2){
  if(Math.max(a,b,d)-Math.min(a,b,d)>4)colors2.writeUInt16LE(b|(d<<5)|(a<<10),i);
 }
 colors2.copy(misc,0x5400);
+captions.copy(misc,0x5600);
 out('bg9.bin',misc);

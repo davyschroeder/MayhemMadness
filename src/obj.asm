@@ -577,7 +577,37 @@ weather:
     tax
     lda weather_pal,x
     sta oattr
-    ldy #40
+    ; Fast diagonal rain, a horizontal sandstorm or a falling star.
+    lda stage
+    cmp #6
+    beq sand_wind
+    cmp #4
+    beq rain_wind
+    cmp #8
+    bne wind_done
+    lda ticks
+    sta oseed
+    bra wind_left
+rain_wind:
+    lda ticks
+    asl
+    sta oseed
+    lda ticks
+    lsr
+wind_left:
+    eor #$ffff
+    sta ody
+    bra wind_done
+sand_wind:
+    lda ticks
+    asl
+    sta ody
+    lda ticks
+    lsr
+    lsr
+    lsr
+    sta oseed
+wind_done:
     ldx #0
 wloop:
     lda wx,x
@@ -595,6 +625,10 @@ quick_mote:
     and #127
     ldy stage
     cpy #1
+    beq descending
+    cpy #4
+    beq descending
+    cpy #8
     beq descending
     eor #127
 descending:
@@ -623,7 +657,7 @@ dimmer:
     cpx #40
     bcc wloop
     rts
-weather_pal: .word $1584,$1784,$1584,$1b84
+weather_pal: .word $1584,$1784,$1584,$1b84,$19a0,$17a1,$1fa2,$1fa3,$1da4
 wx: .word 3,67,182,134,94,232,72,97,11,205,216,105,24,164,45,19,80,252,116,172
 wy: .word 12,40,67,103,10,88,107,55,36,118,25,78,91,122,17,59,39,66,100,31
 
