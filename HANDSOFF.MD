@@ -1,5 +1,17 @@
 # Mayhem Madness. Overdracht aan Claude.
 
+## Uploaden naar GitHub zonder vastlopen.
+
+Grote uploads via een chatkoppeling zijn eerder blijven hangen, waarna de tijdelijke werkmap weg was. Kleine uploads en een gewone `git push` werkten wel. De oorzaak is waarschijnlijk de omvang en niet de toegangsrechten. Daarom:
+
+1. **Stel het werk eerst veilig.** Geef Davy vóór de eerste schrijfactie een ZIP met alleen de gewijzigde bestanden op hun oorspronkelijke pad. Noem de basiscommit en de doelbranch.
+2. **Gebruik bij voorkeur een echte `git push`** vanuit een clone, als je omgeving dat kan. Dan gaat alles als één pakket.
+3. **Gebruik anders de koppeling in kleine stappen.** Maak eerst de branch. Stuur alleen gewijzigde tekstbestanden, hooguit zo'n 5 bestanden of 1 MB per stap (een vuistregel, geen limiet van GitHub). Zet als het kan eerst alle bestanden klaar en maak aan het eind één commit, zodat de branch nooit half is bijgewerkt.
+4. **Stuur geen grote of binaire bestanden via de koppeling** (grofweg alles boven 1 MB, en geen base64 in een opdracht). Hier zijn dat vooral de ROM's en de afbeeldingen in `art/`. Lever die in de ZIP: Davy laat Claude ze pushen of uploadt ze op github.com (25 MB per bestand in de browser; boven 100 MB weigert GitHub een bestand).
+5. **Blijft een schrijfactie hangen, kijk dan eerst.** Lees de nieuwste commit op de branch, want de actie kan gelukt zijn. Probeer het één keer opnieuw met minder bestanden. Hangt het weer, stop dan en lever de ZIP. Blijf niet herhalen.
+6. **Controleer voordat je zegt dat het klaar is.** Lees de branch terug, vergelijk de bestandslijst en groottes met je eigen kopie en meld de commit-SHA en wat niet is geüpload.
+7. **Laat weg:** caches, tussentijdse bouwbestanden, `node_modules` en ZIP's in de ZIP. Nooit force-pushen en nooit nieuwer werk op `main` overschrijven.
+
 ## 23 december 2026. Vijf bewegende arena’s.
 
 **Spel.** De eerste vier arena’s zijn behouden. Het [nieuwe keuzescherm](preview/arenas.png) heeft drie rijen van drie en loopt aan de randen door. In 2P Versus kan iedere speler kiezen. X kiest uit alle negen. Arcade Tour volgt de negen velden in leesvolgorde en behoudt het veld bij een herkansing. De hoofdvloer blijft op y=176. Alle tien vechters kunnen de bovenste platforms berijden, erdoor springen of met omlaag zakken.
